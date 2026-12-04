@@ -107,6 +107,7 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
           },
           onWebResourceError: (error) {
             if (mounted) {
+              if (error.isForMainFrame != true) return;
               if (error.description.contains("ERR_UNKNOWN_URL_SCHEME")) return;
               _loadingTimeout?.cancel();
               setState(() {
@@ -141,6 +142,11 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
   void _setupCustomWidgetCallbacks() {
     if (_controller.platform is AndroidWebViewController) {
       final androidController = _controller.platform as AndroidWebViewController;
+      final cookieManager = WebViewCookieManager().platform;
+      if (cookieManager is AndroidWebViewCookieManager) {
+        cookieManager.setAcceptThirdPartyCookies(androidController, true);
+      }
+      androidController.setMediaPlaybackRequiresUserGesture(false);
       androidController.setCustomWidgetCallbacks(
         onShowCustomWidget: (Widget widget, OnHideCustomWidgetCallback callback) {
           if (!mounted) return;

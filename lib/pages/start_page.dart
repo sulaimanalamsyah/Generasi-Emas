@@ -168,7 +168,36 @@ class _StartPageState extends State<StartPage> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF0284C7),
+                                backgroundColor: const Color(0xFFF0F9FF),
+                                side: const BorderSide(color: Color(0xFFBAE6FD), width: 1.2),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: () => Navigator.pushNamed(context, Routes.appGuide),
+                              icon: const Icon(Icons.menu_book_rounded, size: 19),
+                              label: const Text(
+                                'Panduan Registrasi & Aplikasi',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         TextButton(
                           onPressed: _enterGuestMode,
                           style: TextButton.styleFrom(

@@ -1,3 +1,5 @@
+import 'pdf_helper.dart';
+
 /// Helper class for parsing video URLs (YouTube, Google Drive, direct links),
 /// extracting IDs, and generating embeddable playable URLs.
 class YouTubeHelper {
@@ -36,14 +38,10 @@ class YouTubeHelper {
       return 'https://www.youtube-nocookie.com/embed/$ytId?enablejsapi=1&origin=https://www.youtube.com&playsinline=1&rel=0&modestbranding=1';
     }
 
-    // 2. Google Drive video preview conversion
-    if (url.contains('drive.google.com')) {
-      if (url.contains('/view')) {
-        return url.replaceAll('/view', '/preview');
-      }
-      if (!url.contains('/preview') && url.contains('/file/d/')) {
-        return '$url/preview';
-      }
+    // 2. Google Drive video preview conversion (supports /file/d/<id>, open?id=<id>, and trailing query params)
+    final gDriveId = PdfHelper.extractGoogleDriveFileId(url);
+    if (gDriveId != null && gDriveId.isNotEmpty) {
+      return 'https://drive.google.com/file/d/$gDriveId/preview';
     }
 
     return url;

@@ -30,6 +30,7 @@ import 'pages/profile_mother_detail_page.dart';
 import 'pages/profile_infant_detail_page.dart';
 import 'pages/father_link_page.dart';
 import 'pages/guide_page.dart';
+import 'pages/app_guide_page.dart';
 
 // [BARU] Import Privacy Policy Page
 import 'pages/privacy_policy_page.dart';
@@ -52,6 +53,7 @@ class Routes {
 
   // [BARU] Guide / Panduan Route
   static const guide = '/guide';
+  static const appGuide = '/app-guide';
 
   static const activate = '/activate';
   static const login = '/login';
@@ -203,6 +205,12 @@ class Routes {
             : 0;
         return MaterialPageRoute(
           builder: (_) => GuidePage(initialRoleIndex: idx),
+          settings: s,
+        );
+
+      case appGuide:
+        return MaterialPageRoute(
+          builder: (_) => const AppGuidePage(),
           settings: s,
         );
 

@@ -6,6 +6,7 @@ import '../core/storage.dart';
 import '../services/api_client.dart';
 import '../widgets/common.dart';
 import '../widgets/in_app_viewer_page.dart';
+import '../widgets/whatsapp_group_card.dart';
 
 class ContactResearchersPage extends StatefulWidget {
   const ContactResearchersPage({super.key});
@@ -17,6 +18,8 @@ class ContactResearchersPage extends StatefulWidget {
 class _ContactResearchersPageState extends State<ContactResearchersPage> {
   final _api = ApiClient();
   late Future<List<dynamic>> _future;
+  bool _isGuest = false;
+  Map<String, String> _waGroup = const {};
 
   static const _kContactsCacheKey = 'public_contacts_v1';
 
@@ -24,6 +27,26 @@ class _ContactResearchersPageState extends State<ContactResearchersPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _loadWhatsAppGroup() async {
+    final guest = await Prefs.isGuest();
+    if (guest) {
+      if (mounted) {
+        setState(() {
+          _isGuest = true;
+          _waGroup = const {};
+        });
+      }
+      return;
+    }
+    final cfg = await fetchWhatsAppGroupWithFallback();
+    if (mounted) {
+      setState(() {
+        _isGuest = false;
+        _waGroup = cfg;
+      });
+    }
   }
 
   Future<List<dynamic>> _fetchContacts() async {
@@ -49,6 +72,7 @@ class _ContactResearchersPageState extends State<ContactResearchersPage> {
   }
 
   void _load() {
+    _loadWhatsAppGroup();
     setState(() {
       _future = _fetchContacts();
     });
@@ -226,8 +250,9 @@ class _ContactResearchersPageState extends State<ContactResearchersPage> {
           }
 
           final items = (snap.data ?? []).where((e) => (e is Map && (e['visible'] != false))).toList();
+          final hasWaGroup = !_isGuest && (_waGroup['url'] ?? '').trim().isNotEmpty;
 
-          if (items.isEmpty) {
+          if (items.isEmpty && !hasWaGroup) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -257,33 +282,66 @@ class _ContactResearchersPageState extends State<ContactResearchersPage> {
 
           return ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            itemCount: items.length + 1,
+            itemCount: items.isEmpty ? 2 : items.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
-                  ),
-                  child: Row(
-                    children: const [
-                      Icon(Icons.info_outline, color: Color(0xFF0284C7), size: 24),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Hubungi tim peneliti untuk konsultasi atau pertanyaan seputar program ENI Care.',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            height: 1.4,
-                            color: Color(0xFF072846),
-                          ),
-                        ),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFBAE6FD)),
                       ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.info_outline, color: Color(0xFF0284C7), size: 24),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Hubungi tim peneliti untuk konsultasi atau pertanyaan seputar program ENI Care.',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13,
+                                height: 1.4,
+                                color: Color(0xFF072846),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (hasWaGroup) ...[
+                      WhatsAppGroupCard(
+                        url: _waGroup['url'] ?? '',
+                        title: _waGroup['title'] ?? '',
+                        description: _waGroup['description'] ?? '',
+                      ),
+                      const SizedBox(height: 16),
                     ],
+                  ],
+                );
+              }
+              if (items.isEmpty) {
+                return Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: const Text(
+                    'Belum ada data kontak peneliti.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B),
+                    ),
                   ),
                 );
               }

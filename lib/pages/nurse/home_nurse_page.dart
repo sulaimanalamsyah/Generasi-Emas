@@ -3,6 +3,7 @@ import '../../core/storage.dart';
 import '../../services/api_client.dart';
 import '../../routes.dart';
 import '../../widgets/common.dart';
+import '../../widgets/whatsapp_group_card.dart';
 import 'nurse_assign_patient_page.dart';
 
 class HomeNursePage extends StatefulWidget {
@@ -20,6 +21,7 @@ class _HomeNursePageState extends State<HomeNursePage> {
   String? _salutation;
   String _displayName = 'Perawat';
   bool _roleOk = true;
+  Map<String, String> _waGroup = const {};
 
   static const _kNursePatientsCacheKey = 'nurse_patients_list_v1';
 
@@ -59,11 +61,17 @@ class _HomeNursePageState extends State<HomeNursePage> {
     _displayName = formatNurseDisplayName(_rawName, _salutation);
 
     try {
-      final items = await _api.nurseGetPatients();
+      final results = await Future.wait([
+        _api.nurseGetPatients(),
+        fetchWhatsAppGroupWithFallback(),
+      ]);
+      final items = results[0] as List<dynamic>;
+      final waGroup = results[1] as Map<String, String>;
       await Prefs.setCachedJson(_kNursePatientsCacheKey, items);
       if (!mounted) return;
       setState(() {
         _patientCount = items.length;
+        _waGroup = waGroup;
         _loading = false;
       });
     } catch (e) {
@@ -98,11 +106,17 @@ class _HomeNursePageState extends State<HomeNursePage> {
   Future<void> _refresh() async {
     setState(() => _loading = true);
     try {
-      final items = await _api.nurseGetPatients();
+      final results = await Future.wait([
+        _api.nurseGetPatients(),
+        fetchWhatsAppGroupWithFallback(),
+      ]);
+      final items = results[0] as List<dynamic>;
+      final waGroup = results[1] as Map<String, String>;
       await Prefs.setCachedJson(_kNursePatientsCacheKey, items);
       if (!mounted) return;
       setState(() {
         _patientCount = items.length;
+        _waGroup = waGroup;
         _loading = false;
       });
     } catch (e) {
@@ -378,6 +392,15 @@ class _HomeNursePageState extends State<HomeNursePage> {
                             Expanded(child: cardQuiz),
                           ],
                         ),
+                      ),
+                    ],
+
+                    if ((_waGroup['url'] ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      WhatsAppGroupCard(
+                        url: _waGroup['url'] ?? '',
+                        title: _waGroup['title'] ?? '',
+                        description: _waGroup['description'] ?? '',
                       ),
                     ],
 

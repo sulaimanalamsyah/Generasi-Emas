@@ -552,12 +552,19 @@ class ApiClient {
     final j = await _put('$base/api/patient/me/infant', data, auth: true);
     return (j['infant'] as Map).cast<String, dynamic>();
   }
-  Future<void> createLogbook({required DateTime date, int? durationMinutes, bool coTargetMet = false, String? note}) async {
+  Future<void> createLogbook({
+    required DateTime date,
+    int? durationMinutes,
+    bool coTargetMet = false,
+    String? note,
+    List<String> motherActivities = const [],
+  }) async {
     await _post('$base/api/patient/me/logbook', {
       'date': formatDateOnly(date),
       'durationMinutes': durationMinutes,
       'coTargetMet': coTargetMet,
       'note': note,
+      'motherActivities': motherActivities,
     }, auth: true);
   }
   Future<void> deleteLogbook(DateTime date) async {
@@ -627,6 +634,25 @@ class ApiClient {
     if (j is Map) return j.cast<String, dynamic>();
     if (j is List) return {'items': j};
     return {'items': []};
+  }
+
+  Future<Map<String, dynamic>> nurseUpdateLogbookAccompaniment({
+    required String patientId,
+    required DateTime date,
+    required List<String> nurseActivities,
+    String? nurseNote,
+  }) async {
+    final cleanNote = nurseNote?.trim();
+    final j = await _put(
+      '$base/api/nurse/patients/$patientId/logbook',
+      {
+        'date': formatDateOnly(date),
+        'nurseActivities': nurseActivities,
+        'nurseNote': (cleanNote == null || cleanNote.isEmpty) ? null : cleanNote,
+      },
+      auth: true,
+    );
+    return (j is Map) ? j.cast<String, dynamic>() : {};
   }
   Future<List<dynamic>> nurseGetPatientJournal(String patientId) async {
     final j = await _get('$base/api/nurse/patients/$patientId/journal', auth: true);
@@ -705,6 +731,39 @@ class ApiClient {
     final j = await _get('$base/api/public/maternal-guide');
     final list = j is Map ? (j['items'] as List? ?? []) : [];
     return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAppGuide() async {
+    final j = await _get('$base/api/public/app-guide');
+    final list = j is Map ? (j['items'] as List? ?? []) : [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<Map<String, String>> getWhatsAppGroup() async {
+    final j = await _get('$base/api/public/whatsapp-group');
+    if (j is Map) {
+      return {
+        'url': (j['url'] ?? '').toString().trim(),
+        'title': (j['title'] ?? '').toString().trim(),
+        'description': (j['description'] ?? '').toString().trim(),
+      };
+    }
+    return {};
+  }
+
+  Future<Map<String, List<String>>> getLogbookOptions() async {
+    final j = await _get('$base/api/public/logbook-options');
+    if (j is Map) {
+      List<String> toList(dynamic raw) {
+        if (raw is! List) return const [];
+        return raw.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
+      }
+      return {
+        'motherOptions': toList(j['motherOptions']),
+        'nurseOptions': toList(j['nurseOptions']),
+      };
+    }
+    return {};
   }
 
   // [ISOLASI DOMAIN] Endpoint Brainstorming Khusus Perawat

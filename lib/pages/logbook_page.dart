@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../services/api_client.dart';
 import '../routes.dart';
+import '../core/logbook_options.dart';
 import '../core/storage.dart';
 import '../widgets/common.dart';
+import '../widgets/logbook_activity_widgets.dart';
 
 class LogbookPage extends StatefulWidget {
   const LogbookPage({super.key});
@@ -23,6 +25,7 @@ class _LogbookPageState extends State<LogbookPage> {
 
   // Status filter state
   String _selectedFilter = 'ALL'; // 'ALL', 'FILLED', 'UNFILLED'
+  List<String> _motherOptions = kDefaultMotherLogbookOptions;
 
   @override
   void initState() {
@@ -63,17 +66,22 @@ class _LogbookPageState extends State<LogbookPage> {
   }
 
   // Computed Statistics Getters (strictly bounded to the 14-day I-FINC program window)
-  int get _completedCount =>
-      _entriesByDayIndex.keys.where((k) => k >= 1 && k <= 14).length;
+  int get _completedCount => _entriesByDayIndex.entries
+      .where((e) => e.key >= 1 && e.key <= 14 && isLogbookMotherFilled(e.value))
+      .length;
 
   int get _unfilledCount => (14 - _completedCount).clamp(0, 14);
 
   int get _totalDuration => _entriesByDayIndex.entries
-      .where((e) => e.key >= 1 && e.key <= 14)
+      .where((e) => e.key >= 1 && e.key <= 14 && isLogbookMotherFilled(e.value))
       .fold(0, (sum, e) => sum + ((e.value['durationMinutes'] as int?) ?? 0));
 
   int get _targetMetCount => _entriesByDayIndex.entries
-      .where((e) => e.key >= 1 && e.key <= 14 && e.value['coTargetMet'] == true)
+      .where((e) =>
+          e.key >= 1 &&
+          e.key <= 14 &&
+          isLogbookMotherFilled(e.value) &&
+          e.value['coTargetMet'] == true)
       .length;
 
   bool _isToday(DateTime dayDate) {
@@ -118,7 +126,13 @@ class _LogbookPageState extends State<LogbookPage> {
     setState(() => _loading = true);
 
     try {
-      final Map<String, dynamic> res = await _api.getLogbook();
+      final results = await Future.wait([
+        _api.getLogbook(),
+        fetchLogbookOptionsWithFallback(),
+      ]);
+      final Map<String, dynamic> res = results[0] as Map<String, dynamic>;
+      final opts = results[1] as LogbookOptionsConfig;
+      _motherOptions = opts.motherOptions;
       _applyLogbookPayload(res);
       await Prefs.setCachedJson(_kLogbookCacheKey, res);
     } catch (e) {
@@ -154,7 +168,8 @@ class _LogbookPageState extends State<LogbookPage> {
   }
 
   Color _statusColor(int dayIndex, DateTime dayDate) {
-    if (_entriesByDayIndex.containsKey(dayIndex)) {
+    final entry = _entriesByDayIndex[dayIndex];
+    if (isLogbookMotherFilled(entry)) {
       return const Color(0xFF10B981); // Emerald Green (Completed)
     }
     if (_isToday(dayDate)) {
@@ -169,7 +184,8 @@ class _LogbookPageState extends State<LogbookPage> {
   }
 
   String _statusText(int dayIndex, DateTime dayDate) {
-    if (_entriesByDayIndex.containsKey(dayIndex)) return 'Sudah diisi';
+    final entry = _entriesByDayIndex[dayIndex];
+    if (isLogbookMotherFilled(entry)) return 'Sudah diisi';
     if (_isToday(dayDate)) return 'Hari Ini';
     final today = _localDateOnly(DateTime.now());
     final checkDate = _localDateOnly(dayDate);
@@ -178,8 +194,9 @@ class _LogbookPageState extends State<LogbookPage> {
   }
 
   void _onTapDay(int dayIndex, DateTime dayDate) {
-    if (_entriesByDayIndex.containsKey(dayIndex)) {
-      _showDetailSheet(_entriesByDayIndex[dayIndex]!);
+    final entry = _entriesByDayIndex[dayIndex];
+    if (entry != null && (isLogbookMotherFilled(entry) || hasNurseAccompaniment(entry))) {
+      _showDetailSheet(entry, fallbackDate: dayDate);
       return;
     }
 
@@ -198,8 +215,11 @@ class _LogbookPageState extends State<LogbookPage> {
     }
   }
 
-  void _showDetailSheet(Map<String, dynamic> entry) {
-    final date = ApiClient.parseDate(entry['date']);
+  void _showDetailSheet(Map<String, dynamic> entry, {DateTime? fallbackDate}) {
+    final date = ApiClient.parseDate(entry['date']) ?? fallbackDate;
+    final motherFilled = isLogbookMotherFilled(entry);
+    final nursePresent = hasNurseAccompaniment(entry);
+    final motherActivities = parseStringList(entry['motherActivities']);
     final duration = entry['durationMinutes'];
     final coTarget = (entry['coTargetMet'] == true);
     final note = (entry['note'] ?? '').toString();
@@ -209,8 +229,11 @@ class _LogbookPageState extends State<LogbookPage> {
     final m = RegExp(r'^\[ATTENDANCE:(YES|NO)\]\s*').firstMatch(note);
     if (m != null) {
       attended = m.group(1) == 'YES';
-      noteClean = note.substring(m.group(0)!.length);
+      noteClean = note.substring(m.group(0)!.length).trim();
     }
+
+    final today = _localDateOnly(DateTime.now());
+    final canMotherFill = !_isFather && date != null && !_localDateOnly(date).isAfter(today);
 
     showModalBottomSheet(
       context: context,
@@ -252,7 +275,7 @@ class _LogbookPageState extends State<LogbookPage> {
                       ),
                     ),
                   ),
-                  if (!_isFather)
+                  if (!_isFather && motherFilled)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -272,7 +295,7 @@ class _LogbookPageState extends State<LogbookPage> {
                                     'duration': duration,
                                     'coTarget': coTarget,
                                     'attended': attended ?? true,
-                                    'note': noteClean
+                                    'motherActivities': motherActivities,
                                   },
                                 );
                               }
@@ -298,61 +321,156 @@ class _LogbookPageState extends State<LogbookPage> {
               ),
               const SizedBox(height: 16),
               _row('Tanggal', date == null ? '-' : _formatDateFull(date)),
-              const SizedBox(height: 10),
-              _row('Durasi', duration == null ? '-' : '$duration menit'),
-              const SizedBox(height: 10),
-              _row('Target (CO Partner)', coTarget ? 'Tercapai' : 'Tidak tercapai'),
-              const SizedBox(height: 10),
-              _row('Absensi', attended == null ? '-' : (attended ? 'Hadir' : 'Tidak hadir')),
-              const SizedBox(height: 16),
-              const Divider(color: Color(0xFFE2E8F0)),
-              const SizedBox(height: 8),
-              const Text(
-                'Catatan',
-                style: TextStyle(
-                  fontFamily: 'Nunito',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Text(
-                  noteClean.isEmpty ? '-' : noteClean,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
+              if (motherFilled) ...[
+                const SizedBox(height: 10),
+                _row('Durasi', duration == null ? '-' : '$duration menit'),
+                const SizedBox(height: 10),
+                _row('Target (CO Partner)', coTarget ? 'Tercapai' : 'Tidak tercapai'),
+                const SizedBox(height: 10),
+                _row('Absensi', attended == null ? '-' : (attended ? 'Hadir' : 'Tidak hadir')),
+                const SizedBox(height: 16),
+                const Divider(color: Color(0xFFE2E8F0)),
+                const SizedBox(height: 10),
+                const Text(
+                  'Kegiatan Ibu',
+                  style: TextStyle(
+                    fontFamily: 'Nunito',
+                    fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: Color(0xFF475569),
-                    height: 1.4,
+                    color: Color(0xFF0F172A),
                   ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                if (motherActivities.isNotEmpty)
+                  ActivityChipsWrap(activities: motherActivities)
+                else
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: const Text(
+                      'Tidak ada kegiatan yang dipilih.',
+                      style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF64748B)),
+                    ),
+                  ),
+                if (noteClean.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Catatan Sebelumnya',
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      noteClean,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        color: Color(0xFF475569),
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ] else ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: const Text(
+                    'Ibu belum mengisi isian logbook untuk hari ini.',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      color: Color(0xFF92400E),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+              if (nursePresent) ...[
+                const SizedBox(height: 14),
+                NurseAccompanimentCard(entry: entry, compact: false),
+              ],
               const SizedBox(height: 20),
+              if (!motherFilled && canMotherFill) ...[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _showCreateSheet(initialDay: date);
+                      },
+                      icon: const Icon(Icons.edit_note_rounded, size: 20),
+                      label: const Text(
+                        'Isi Logbook Ibu',
+                        style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: SizedBox(
                   width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text(
-                      'Tutup',
-                      style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
-                    ),
-                  ),
+                  child: (!motherFilled && canMotherFill)
+                      ? OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF475569),
+                            side: const BorderSide(color: Color(0xFFE2E8F0)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text(
+                            'Tutup',
+                            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
+                          ),
+                        )
+                      : FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text(
+                            'Tutup',
+                            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -435,10 +553,13 @@ class _LogbookPageState extends State<LogbookPage> {
     final today = _localDateOnly(DateTime.now());
     final end = today.isBefore(lastFromStart) ? today : lastFromStart;
 
-    final occupiedDates = _entriesByDayIndex.values.map((e) {
-      final d = _parseAnyDate(e['date']);
-      return d != null ? _localDateOnly(d).toString() : '';
-    }).toSet();
+    final occupiedDates = _entriesByDayIndex.values
+        .where((e) => isLogbookMotherFilled(e))
+        .map((e) {
+          final d = _parseAnyDate(e['date']);
+          return d != null ? _localDateOnly(d).toString() : '';
+        })
+        .toSet();
 
     if (existingData != null) {
       occupiedDates.remove(_localDateOnly(initialDay).toString());
@@ -453,18 +574,20 @@ class _LogbookPageState extends State<LogbookPage> {
         startDate: start,
         endDate: end,
         occupiedKeys: occupiedDates,
+        motherOptions: _motherOptions,
         initialData: existingData,
       ),
     ).then((res) async {
       if (res == null) return;
       try {
-        final note = _packAttendance(res.attended, res.note);
+        final note = _packAttendance(res.attended);
 
         await _api.createLogbook(
           date: _localDateOnly(res.date),
           durationMinutes: res.durationMinutes,
           coTargetMet: res.coTargetMet,
           note: note,
+          motherActivities: res.motherActivities,
         );
         if (!mounted) return;
 
@@ -494,9 +617,8 @@ class _LogbookPageState extends State<LogbookPage> {
     });
   }
 
-  String _packAttendance(bool attended, String? note) {
-    final clean = (note ?? '').trim();
-    return '[ATTENDANCE:${attended ? 'YES' : 'NO'}] $clean';
+  String _packAttendance(bool attended) {
+    return '[ATTENDANCE:${attended ? 'YES' : 'NO'}]';
   }
 
   List<MapEntry<int, DateTime>> _getFilteredDays(List<DateTime> allDays) {
@@ -504,7 +626,7 @@ class _LogbookPageState extends State<LogbookPage> {
     for (int i = 0; i < allDays.length; i++) {
       final dayIndex = i + 1;
       final dayDate = allDays[i];
-      final isFilled = _entriesByDayIndex.containsKey(dayIndex);
+      final isFilled = isLogbookMotherFilled(_entriesByDayIndex[dayIndex]);
 
       if (_selectedFilter == 'FILLED' && !isFilled) continue;
       if (_selectedFilter == 'UNFILLED' && isFilled) continue;
@@ -686,9 +808,14 @@ class _LogbookPageState extends State<LogbookPage> {
                               final color = _statusColor(dayIndex, d);
                               final status = _statusText(dayIndex, d);
                               final entry = _entriesByDayIndex[dayIndex];
+                              final motherFilled = isLogbookMotherFilled(entry);
+                              final nursePresent = hasNurseAccompaniment(entry);
+                              final motherActs = entry != null
+                                  ? parseStringList(entry['motherActivities'])
+                                  : const <String>[];
 
                               String? noteSnippet;
-                              if (entry != null && entry['note'] != null) {
+                              if (motherFilled && entry != null && entry['note'] != null) {
                                 final rawNote = entry['note'].toString();
                                 final noteClean = rawNote.replaceAll(RegExp(r'^\[ATTENDANCE:(YES|NO)\]\s*'), '');
                                 if (noteClean.trim().isNotEmpty) {
@@ -705,8 +832,12 @@ class _LogbookPageState extends State<LogbookPage> {
                                     statusText: status,
                                     color: color,
                                     onTap: () => _onTapDay(dayIndex, d),
-                                    trailing: entry != null ? _summaryChips(entry) : null,
+                                    trailing: (motherFilled && entry != null) ? _summaryChips(entry) : null,
+                                    motherActivities: motherActs,
                                     noteSnippet: noteSnippet,
+                                    nurseCard: (nursePresent && entry != null)
+                                        ? NurseAccompanimentCard(entry: entry, compact: true)
+                                        : null,
                                   ),
                                 ),
                               );
@@ -1124,7 +1255,9 @@ class _DayMatrixGrid extends StatelessWidget {
               final dayDate = idx < days.length ? days[idx] : null;
               if (dayDate == null) return const SizedBox.shrink();
 
-              final isFilled = entries.containsKey(dayIndex);
+              final entry = entries[dayIndex];
+              final isFilled = isLogbookMotherFilled(entry);
+              final hasNurse = hasNurseAccompaniment(entry);
               final cellDate = DateTime(dayDate.year, dayDate.month, dayDate.day);
               final isToday = cellDate.isAtSameMomentAs(today);
               final isFuture = cellDate.isAfter(today);
@@ -1171,6 +1304,8 @@ class _DayMatrixGrid extends StatelessWidget {
                       ),
                       if (isFilled)
                         const Icon(Icons.check_rounded, size: 10, color: Colors.white)
+                      else if (hasNurse)
+                        const Icon(Icons.medical_services_rounded, size: 10, color: Color(0xFF0284C7))
                       else if (isToday)
                         const Text('•', style: TextStyle(color: Color(0xFFF59E0B), fontSize: 10, height: 0.8))
                       else
@@ -1256,7 +1391,9 @@ class _DayCard extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
   final Widget? trailing;
+  final List<String> motherActivities;
   final String? noteSnippet;
+  final Widget? nurseCard;
 
   const _DayCard({
     required this.dayIndex,
@@ -1265,7 +1402,9 @@ class _DayCard extends StatelessWidget {
     required this.color,
     required this.onTap,
     this.trailing,
+    this.motherActivities = const [],
     this.noteSnippet,
+    this.nurseCard,
   });
 
   @override
@@ -1351,6 +1490,10 @@ class _DayCard extends StatelessWidget {
                             const SizedBox(height: 10),
                             trailing!,
                           ],
+                          if (motherActivities.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            ActivityChipsWrap(activities: motherActivities),
+                          ],
                           if (noteSnippet != null && noteSnippet!.trim().isNotEmpty) ...[
                             const SizedBox(height: 8),
                             Container(
@@ -1373,6 +1516,10 @@ class _DayCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                          ],
+                          if (nurseCard != null) ...[
+                            const SizedBox(height: 8),
+                            nurseCard!,
                           ],
                         ],
                       ),
@@ -1417,13 +1564,13 @@ class _CreateResult {
   final int? durationMinutes;
   final bool coTargetMet;
   final bool attended;
-  final String? note;
+  final List<String> motherActivities;
   _CreateResult({
     required this.date,
     required this.durationMinutes,
     required this.coTargetMet,
     required this.attended,
-    required this.note,
+    required this.motherActivities,
   });
 }
 
@@ -1432,6 +1579,7 @@ class _CreateLogbookSheet extends StatefulWidget {
   final DateTime startDate;
   final DateTime endDate;
   final Set<String> occupiedKeys;
+  final List<String> motherOptions;
   final Map<String, dynamic>? initialData;
 
   const _CreateLogbookSheet({
@@ -1439,6 +1587,7 @@ class _CreateLogbookSheet extends StatefulWidget {
     required this.startDate,
     required this.endDate,
     required this.occupiedKeys,
+    required this.motherOptions,
     this.initialData,
   });
 
@@ -1448,9 +1597,10 @@ class _CreateLogbookSheet extends StatefulWidget {
 
 class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
   final _durationCtrl = TextEditingController();
-  final _noteCtrl = TextEditingController();
   bool _co = false;
   bool _att = true;
+  late Set<String> _selectedActivities;
+  late List<String> _displayOptions;
 
   late DateTime _selected;
   bool _isEditing = false;
@@ -1464,20 +1614,24 @@ class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
       widget.initialDay.day,
     );
 
+    _selectedActivities = <String>{};
     if (widget.initialData != null) {
       _isEditing = true;
       final d = widget.initialData!;
       if (d['duration'] != null) _durationCtrl.text = d['duration'].toString();
-      if (d['note'] != null) _noteCtrl.text = d['note'];
+      _selectedActivities.addAll(parseStringList(d['motherActivities']));
       _co = d['coTarget'] == true;
       _att = d['attended'] == true;
     }
+    _displayOptions = mergeOptionsWithSaved(
+      widget.motherOptions,
+      _selectedActivities.toList(),
+    );
   }
 
   @override
   void dispose() {
     _durationCtrl.dispose();
-    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -1535,7 +1689,7 @@ class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
         durationMinutes: dur,
         coTargetMet: _co,
         attended: _att,
-        note: _noteCtrl.text,
+        motherActivities: _selectedActivities.toList(),
       ),
     );
   }
@@ -1669,32 +1823,35 @@ class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
                 onChanged: (v) => setState(() => _att = v),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _noteCtrl,
-                minLines: 2,
-                maxLines: 4,
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF0F172A)),
-                decoration: InputDecoration(
-                  labelText: 'Catatan (opsional)',
-                  labelStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF475569)),
-                  alignLabelWithHint: true,
-                  hintText: 'Tuliskan catatan evaluasi kunjungan...',
-                  hintStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF94A3B8)),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.5),
-                  ),
+              const Text(
+                'Kegiatan yang Dilakukan Ibu',
+                style: TextStyle(
+                  fontFamily: 'Nunito',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: Color(0xFF0F172A),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 4),
+              const Text(
+                'Pilih satu atau beberapa kegiatan yang dilakukan hari ini.',
+                style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 10),
+              LogbookChecklistSelector(
+                options: _displayOptions,
+                selected: _selectedActivities,
+                onToggle: (opt) {
+                  setState(() {
+                    if (_selectedActivities.contains(opt)) {
+                      _selectedActivities.remove(opt);
+                    } else {
+                      _selectedActivities.add(opt);
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(

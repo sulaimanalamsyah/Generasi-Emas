@@ -4,9 +4,11 @@ import '../../services/api_client.dart';
 import '../../routes.dart';
 import '../../core/age_calculator.dart';
 import '../../core/date_formatter.dart';
+import '../../core/logbook_options.dart';
 import '../../core/storage.dart';
 import '../../core/weight_formatter.dart';
 import '../../widgets/common.dart';
+import '../../widgets/logbook_activity_widgets.dart';
 
 class PatientDetailPage extends StatefulWidget {
   const PatientDetailPage({super.key});
@@ -44,6 +46,7 @@ class _PatientDetailPageState extends State<PatientDetailPage>
   final Map<int, Map<String, dynamic>> _entriesByDayIndex = {};
   final List<Map<String, dynamic>> _orphanEntries = [];
   String _selectedLogbookFilter = 'ALL'; // 'ALL', 'FILLED', 'UNFILLED'
+  List<String> _nurseOptions = kDefaultNurseLogbookOptions;
 
   @override
   void initState() {
@@ -169,7 +172,13 @@ class _PatientDetailPageState extends State<PatientDetailPage>
       _errorLogbook = null;
     });
     try {
-      final res = await _api.nurseGetPatientLogbook(patientId);
+      final results = await Future.wait([
+        _api.nurseGetPatientLogbook(patientId),
+        fetchLogbookOptionsWithFallback(),
+      ]);
+      final res = results[0] as Map<String, dynamic>;
+      final opts = results[1] as LogbookOptionsConfig;
+      _nurseOptions = opts.nurseOptions;
       final rawItems = (res['items'] as List?) ?? [];
       final items = rawItems.map((e) => (e as Map).cast<String, dynamic>()).toList();
       _logbooks = items;
@@ -848,6 +857,9 @@ class _PatientDetailPageState extends State<PatientDetailPage>
               ...items.map((it) {
                 final dt = ApiClient.parseDate(it['date']);
                 final dateStr = dt != null ? _fmtDateFull(dt) : _fmtDate(it['date']);
+                final motherFilled = isLogbookMotherFilled(it);
+                final motherActs = parseStringList(it['motherActivities']);
+                final nursePresent = hasNurseAccompaniment(it);
                 final dur = it['durationMinutes'];
                 final ok = _safeBool(it['coTargetMet']);
                 final rawNote = it['note']?.toString();
@@ -878,62 +890,83 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: ok ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2),
+                              color: motherFilled
+                                  ? (ok ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2))
+                                  : const Color(0xFFFEF3C7),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              ok ? 'Target: ✓' : 'Target: ×',
+                              motherFilled ? (ok ? 'Target: ✓' : 'Target: ×') : 'Ibu belum mengisi',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: ok ? const Color(0xFF064E3B) : const Color(0xFF991B1B),
+                                color: motherFilled
+                                    ? (ok ? const Color(0xFF064E3B) : const Color(0xFF991B1B))
+                                    : const Color(0xFF92400E),
                               ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          if (dur != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '$dur menit',
-                                style: const TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                              ),
-                            ),
-                          if (att != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: att == 'Hadir' ? const Color(0xFFE0F2FE) : const Color(0xFFFEE2E2),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                att,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: att == 'Hadir' ? const Color(0xFF0369A1) : const Color(0xFF991B1B),
+                      if (motherFilled) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (dur != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '$dur menit',
+                                  style: const TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                                 ),
                               ),
-                            ),
+                            if (att != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: att == 'Hadir' ? const Color(0xFFE0F2FE) : const Color(0xFFFEE2E2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  att,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: att == 'Hadir' ? const Color(0xFF0369A1) : const Color(0xFF991B1B),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (motherActs.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          ActivityChipsWrap(activities: motherActs),
                         ],
-                      ),
-                      if (note.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          note,
-                          style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF0F172A)),
+                        if (note.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            note,
+                            style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF0F172A)),
+                          ),
+                        ],
+                      ],
+                      if (nursePresent) ...[
+                        const SizedBox(height: 10),
+                        NurseAccompanimentCard(entry: it),
+                      ],
+                      if (dt != null) ...[
+                        const SizedBox(height: 10),
+                        _buildNurseAccompanimentButton(
+                          dayDate: dt,
+                          existingEntry: it,
                         ),
                       ],
                     ],
@@ -948,13 +981,21 @@ class _PatientDetailPageState extends State<PatientDetailPage>
     // When _fincStartLocal != null: 14-Day I-FINC Matrix and Progress
     final start = DateTime(_fincStartLocal!.year, _fincStartLocal!.month, _fincStartLocal!.day);
     final programDays = List.generate(14, (i) => start.add(Duration(days: i)));
-    final completedCount = _entriesByDayIndex.keys.where((k) => k >= 1 && k <= 14).length;
+    final nowLocal = DateTime.now().toLocal();
+    final todayOnly = DateTime(nowLocal.year, nowLocal.month, nowLocal.day);
+    final completedCount = _entriesByDayIndex.entries
+        .where((e) => e.key >= 1 && e.key <= 14 && isLogbookMotherFilled(e.value))
+        .length;
     final unfilledCount = (14 - completedCount).clamp(0, 14);
     final totalDuration = _entriesByDayIndex.entries
-        .where((e) => e.key >= 1 && e.key <= 14)
+        .where((e) => e.key >= 1 && e.key <= 14 && isLogbookMotherFilled(e.value))
         .fold(0, (sum, e) => sum + ((e.value['durationMinutes'] as int?) ?? 0));
     final targetMetCount = _entriesByDayIndex.entries
-        .where((e) => e.key >= 1 && e.key <= 14 && e.value['coTargetMet'] == true)
+        .where((e) =>
+            e.key >= 1 &&
+            e.key <= 14 &&
+            isLogbookMotherFilled(e.value) &&
+            e.value['coTargetMet'] == true)
         .length;
     final percentage = (completedCount / 14 * 100).round();
     final dateRangeStr = '${_fmtDateShort(programDays.first)} – ${_fmtDateShort(programDays.last)} ${programDays.last.year}';
@@ -962,7 +1003,7 @@ class _PatientDetailPageState extends State<PatientDetailPage>
     // Filter day indices (1..14)
     final filteredDayIndices = <int>[];
     for (int i = 1; i <= 14; i++) {
-      final isFilled = _entriesByDayIndex.containsKey(i);
+      final isFilled = isLogbookMotherFilled(_entriesByDayIndex[i]);
       if (_selectedLogbookFilter == 'FILLED' && !isFilled) continue;
       if (_selectedLogbookFilter == 'UNFILLED' && isFilled) continue;
       filteredDayIndices.add(i);
@@ -1104,10 +1145,14 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                       itemCount: 14,
                       itemBuilder: (_, idx) {
                         final dIdx = idx + 1;
-                        final isFilled = _entriesByDayIndex.containsKey(dIdx);
+                        final entry = _entriesByDayIndex[dIdx];
+                        final isFilled = isLogbookMotherFilled(entry);
+                        final hasNurse = hasNurseAccompaniment(entry);
                         return Container(
                           decoration: BoxDecoration(
-                            color: isFilled ? const Color(0xFF10B981) : const Color(0xFFFEE2E2),
+                            color: isFilled
+                                ? const Color(0xFF10B981)
+                                : (hasNurse ? const Color(0xFFE0F2FE) : const Color(0xFFFEE2E2)),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Column(
@@ -1119,13 +1164,19 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                                   fontFamily: 'Inter',
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: isFilled ? Colors.white : const Color(0xFF991B1B),
+                                  color: isFilled
+                                      ? Colors.white
+                                      : (hasNurse ? const Color(0xFF0369A1) : const Color(0xFF991B1B)),
                                 ),
                               ),
                               Icon(
-                                isFilled ? Icons.check_rounded : Icons.close_rounded,
+                                isFilled
+                                    ? Icons.check_rounded
+                                    : (hasNurse ? Icons.medical_services_rounded : Icons.close_rounded),
                                 size: 11,
-                                color: isFilled ? Colors.white : const Color(0xFF991B1B),
+                                color: isFilled
+                                    ? Colors.white
+                                    : (hasNurse ? const Color(0xFF0369A1) : const Color(0xFF991B1B)),
                               ),
                             ],
                           ),
@@ -1175,7 +1226,10 @@ class _PatientDetailPageState extends State<PatientDetailPage>
               final dayDate = programDays[dayIndex - 1];
               final dateStr = _fmtDateFull(dayDate);
               final entry = _entriesByDayIndex[dayIndex];
-              final isFilled = entry != null;
+              final isFilled = isLogbookMotherFilled(entry);
+              final hasNurse = hasNurseAccompaniment(entry);
+              final isPastOrToday = !DateTime(dayDate.year, dayDate.month, dayDate.day).isAfter(todayOnly);
+              final motherActs = entry != null ? parseStringList(entry['motherActivities']) : const <String>[];
 
               final dur = entry?['durationMinutes'];
               final ok = _safeBool(entry?['coTargetMet']);
@@ -1311,6 +1365,10 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                                 ),
                             ],
                           ),
+                          if (motherActs.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            ActivityChipsWrap(activities: motherActs),
+                          ],
                           if (note.isNotEmpty) ...[
                             const SizedBox(height: 10),
                             Container(
@@ -1342,6 +1400,18 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                               fontStyle: FontStyle.italic,
                               color: Color(0xFF94A3B8),
                             ),
+                          ),
+                        ],
+                        if (hasNurse && entry != null) ...[
+                          const SizedBox(height: 10),
+                          NurseAccompanimentCard(entry: entry),
+                        ],
+                        if (isPastOrToday) ...[
+                          const SizedBox(height: 12),
+                          _buildNurseAccompanimentButton(
+                            dayDate: dayDate,
+                            dayIndex: dayIndex,
+                            existingEntry: entry,
                           ),
                         ],
                       ],
@@ -1390,6 +1460,8 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                   ..._orphanEntries.map((it) {
                     final dt = ApiClient.parseDate(it['date']);
                     final dateStr = dt != null ? _fmtDateFull(dt) : _fmtDate(it['date']);
+                    final motherActs = parseStringList(it['motherActivities']);
+                    final nursePresent = hasNurseAccompaniment(it);
                     final dur = it['durationMinutes'];
                     final ok = _safeBool(it['coTargetMet']);
                     final rawNote = it['note']?.toString();
@@ -1471,12 +1543,20 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                                 ),
                             ],
                           ),
+                          if (motherActs.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            ActivityChipsWrap(activities: motherActs),
+                          ],
                           if (note.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Text(
                               note,
                               style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xFF334155)),
                             ),
+                          ],
+                          if (nursePresent) ...[
+                            const SizedBox(height: 8),
+                            NurseAccompanimentCard(entry: it),
                           ],
                         ],
                       ),
@@ -1517,6 +1597,80 @@ class _PatientDetailPageState extends State<PatientDetailPage>
         ),
       ),
     );
+  }
+
+  Widget _buildNurseAccompanimentButton({
+    required DateTime dayDate,
+    int? dayIndex,
+    Map<String, dynamic>? existingEntry,
+  }) {
+    final hasNurse = hasNurseAccompaniment(existingEntry);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => _openNurseAccompanimentSheet(
+            dayDate: dayDate,
+            dayIndex: dayIndex,
+            existingEntry: existingEntry,
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF0369A1),
+            backgroundColor: hasNurse ? const Color(0xFFF0F9FF) : Colors.white,
+            side: const BorderSide(color: Color(0xFF0EA5E9), width: 1.2),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          icon: Icon(
+            hasNurse ? Icons.edit_note_rounded : Icons.add_task_rounded,
+            size: 18,
+          ),
+          label: Text(
+            hasNurse ? 'Ubah Pendampingan Perawat' : 'Isi Pendampingan Perawat',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNurseAccompanimentSheet({
+    required DateTime dayDate,
+    int? dayIndex,
+    Map<String, dynamic>? existingEntry,
+  }) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _NurseAccompanimentSheet(
+        dayDate: dayDate,
+        dayIndex: dayIndex,
+        dateLabel: _fmtDateFull(dayDate),
+        nurseOptions: _nurseOptions,
+        initialActivities: parseStringList(existingEntry?['nurseActivities']),
+        initialNote: (existingEntry?['nurseNote'] ?? '').toString(),
+        onSave: (activities, note) async {
+          await _api.nurseUpdateLogbookAccompaniment(
+            patientId: patientId,
+            date: dayDate,
+            nurseActivities: activities,
+            nurseNote: note,
+          );
+        },
+      ),
+    );
+
+    if (saved == true && mounted) {
+      showAppSnackBar(context, message: 'Pendampingan perawat berhasil disimpan.');
+      await _loadLogbook(force: true);
+    }
   }
 
   Widget _buildJournalTab() {
@@ -2107,5 +2261,223 @@ class _TabBarHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _TabBarHeaderDelegate oldDelegate) {
     return oldDelegate.height != height || oldDelegate.child != child;
+  }
+}
+
+class _NurseAccompanimentSheet extends StatefulWidget {
+  final DateTime dayDate;
+  final int? dayIndex;
+  final String dateLabel;
+  final List<String> nurseOptions;
+  final List<String> initialActivities;
+  final String initialNote;
+  final Future<void> Function(List<String> activities, String? note) onSave;
+
+  const _NurseAccompanimentSheet({
+    required this.dayDate,
+    this.dayIndex,
+    required this.dateLabel,
+    required this.nurseOptions,
+    required this.initialActivities,
+    required this.initialNote,
+    required this.onSave,
+  });
+
+  @override
+  State<_NurseAccompanimentSheet> createState() => _NurseAccompanimentSheetState();
+}
+
+class _NurseAccompanimentSheetState extends State<_NurseAccompanimentSheet> {
+  late final Set<String> _selected;
+  late final List<String> _options;
+  late final TextEditingController _noteCtrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.initialActivities.toSet();
+    _options = mergeOptionsWithSaved(widget.nurseOptions, widget.initialActivities);
+    _noteCtrl = TextEditingController(text: widget.initialNote);
+  }
+
+  @override
+  void dispose() {
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSubmit() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final cleanNote = _noteCtrl.text.trim();
+      await widget.onSave(
+        _selected.toList(),
+        cleanNote.isEmpty ? null : cleanNote,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showAppInfoDialog(
+        context,
+        title: 'Gagal Menyimpan',
+        message: 'Tidak dapat menyimpan pendampingan perawat: $e',
+        isError: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SingleChildScrollView(
+        padding: sheetBottomPadding(context, top: 12, extra: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Text(
+              widget.dayIndex != null
+                  ? 'Pendampingan Perawat (Hari ke-${widget.dayIndex})'
+                  : 'Pendampingan Perawat',
+              style: const TextStyle(
+                fontFamily: 'Nunito',
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              widget.dateLabel,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Tindakan Pendampingan Perawat',
+              style: TextStyle(
+                fontFamily: 'Nunito',
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pilih tindakan pendampingan yang diberikan kepada Ibu.',
+              style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 10),
+            LogbookChecklistSelector(
+              options: _options,
+              selected: _selected,
+              accentColor: const Color(0xFF0EA5E9),
+              selectedBgColor: const Color(0xFFF0F9FF),
+              onToggle: (opt) {
+                setState(() {
+                  if (_selected.contains(opt)) {
+                    _selected.remove(opt);
+                  } else {
+                    _selected.add(opt);
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _noteCtrl,
+              minLines: 2,
+              maxLines: 4,
+              style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF0F172A)),
+              decoration: InputDecoration(
+                labelText: 'Masukan / Catatan Perawat (opsional)',
+                labelStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF475569)),
+                alignLabelWithHint: true,
+                hintText: 'Tuliskan masukan singkat atau tindak lanjut pendampingan...',
+                hintStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF94A3B8)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF0EA5E9), width: 1.5),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ResponsiveActionButtonBar(
+              actions: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0EA5E9),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _saving ? null : _handleSubmit,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text(
+                            'Simpan',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
+                          ),
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF475569),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _saving ? null : () => Navigator.pop(context, false),
+                    child: const Text(
+                      'Batal',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

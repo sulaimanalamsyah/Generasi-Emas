@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+import '../core/pdf_helper.dart';
 import '../core/youtube_helper.dart';
 import '../routes.dart';
 import '../widgets/common.dart';
@@ -93,6 +94,7 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
           },
           onWebResourceError: (error) {
             if (mounted) {
+              if (error.isForMainFrame != true) return;
               if (error.description.contains("ERR_UNKNOWN_URL_SCHEME")) return;
               _loadingTimeout?.cancel();
               setState(() {
@@ -128,6 +130,11 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
   void _setupCustomWidgetCallbacks() {
     if (_controller.platform is AndroidWebViewController) {
       final androidController = _controller.platform as AndroidWebViewController;
+      final cookieManager = WebViewCookieManager().platform;
+      if (cookieManager is AndroidWebViewCookieManager) {
+        cookieManager.setAcceptThirdPartyCookies(androidController, true);
+      }
+      androidController.setMediaPlaybackRequiresUserGesture(false);
       androidController.setCustomWidgetCallbacks(
         onShowCustomWidget: (Widget widget, OnHideCustomWidgetCallback callback) {
           if (!mounted) return;
@@ -267,15 +274,39 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
     }
   }
 
-  Future<void> _launchExternalYouTube() async {
+  bool get _isYouTubeUrl => YouTubeHelper.extractVideoId(_currentUrl) != null;
+
+  bool get _isGoogleDriveUrl =>
+      PdfHelper.extractGoogleDriveFileId(_currentUrl) != null ||
+      _currentUrl.toLowerCase().contains('drive.google.com');
+
+  String get _externalOpenLabel {
+    if (_isYouTubeUrl) return 'Buka di YouTube';
+    if (_isGoogleDriveUrl) return 'Buka di Google Drive';
+    return 'Buka di Browser';
+  }
+
+  String get _externalLaunchErrorMessage {
+    if (_isYouTubeUrl) return 'Gagal membuka aplikasi YouTube';
+    if (_isGoogleDriveUrl) return 'Gagal membuka tautan Google Drive';
+    return 'Gagal membuka tautan video';
+  }
+
+  Future<void> _launchExternalVideo() async {
     if (_currentUrl.isEmpty) return;
-    final uri = Uri.parse(_currentUrl);
+    final uri = Uri.tryParse(_currentUrl);
+    if (uri == null) return;
     try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_externalLaunchErrorMessage)),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal membuka aplikasi YouTube')),
+          SnackBar(content: Text(_externalLaunchErrorMessage)),
         );
       }
     }
@@ -384,9 +415,9 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
                             ),
                             const SizedBox(height: 12),
                             ElevatedButton.icon(
-                              onPressed: _launchExternalYouTube,
+                              onPressed: _launchExternalVideo,
                               icon: const Icon(Icons.play_arrow_rounded),
-                              label: const Text('Buka di YouTube'),
+                              label: Text(_externalOpenLabel),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF10B981),
                                 foregroundColor: Colors.white,
@@ -447,12 +478,16 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
-                        onPressed: _launchExternalYouTube,
-                        icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.red, size: 20),
-                        label: const Text(
-                          'Aplikasi YouTube',
+                        onPressed: _launchExternalVideo,
+                        icon: Icon(
+                          _isYouTubeUrl ? Icons.play_circle_fill_rounded : Icons.open_in_new_rounded,
+                          color: _isYouTubeUrl ? Colors.red : const Color(0xFF0EA5E9),
+                          size: 20,
+                        ),
+                        label: Text(
+                          _externalOpenLabel,
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: Color(0xFF0F172A),
                             fontWeight: FontWeight.w600,
                             fontSize: 13,

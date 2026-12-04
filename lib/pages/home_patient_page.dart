@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/in_app_viewer_page.dart';
 import '../services/api_client.dart';
 import '../core/partner_sync.dart';
+import '../widgets/whatsapp_group_card.dart';
 
 class HomePatientPage extends StatefulWidget {
   const HomePatientPage({super.key});
@@ -27,6 +28,7 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
   Map<String, dynamic>? _infantAnalytics;
   Map<String, dynamic>? _pendingPartnerRequest;
   List<Map<String, dynamic>> _maternalGuideSlots = kDefaultMaternalGuideSlots;
+  Map<String, String> _waGroup = const {};
 
   int _currentBannerIndex = 0;
   late PageController _bannerController;
@@ -148,7 +150,15 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
       _loadInfantSummaryFromApi(),
       _loadPartnerStatusFromApi(),
       _loadMaternalGuide(),
+      _loadWhatsAppGroup(),
     ]);
+  }
+
+  Future<void> _loadWhatsAppGroup() async {
+    final cfg = await fetchWhatsAppGroupWithFallback();
+    if (mounted) {
+      setState(() => _waGroup = cfg);
+    }
   }
 
   Future<void> _loadMaternalGuide() async {
@@ -867,6 +877,18 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
                           ),
                         ),
                         const SizedBox(height: 24),
+
+                        if (!isGuest && (_waGroup['url'] ?? '').trim().isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: WhatsAppGroupCard(
+                              url: _waGroup['url'] ?? '',
+                              title: _waGroup['title'] ?? '',
+                              description: _waGroup['description'] ?? '',
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                        ],
 
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),

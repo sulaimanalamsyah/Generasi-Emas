@@ -110,10 +110,11 @@ class _PdfOrWebState extends State<_PdfOrWeb> {
           }),
           onPageFinished: (_) => setState(() => _loading = false),
           onWebResourceError: (error) {
+            if (!mounted) return;
+            if (error.isForMainFrame != true) return;
+            if (error.description.contains("ERR_UNKNOWN_URL_SCHEME")) return;
             setState(() {
               _loading = false;
-              // Jangan tampilkan error jika itu hanya "net::ERR_UNKNOWN_URL_SCHEME" (biasanya intent WA)
-              if (error.description.contains("ERR_UNKNOWN_URL_SCHEME")) return;
               _errorMessage = "Gagal memuat halaman: ${error.description}";
             });
           },
@@ -142,15 +143,20 @@ class _PdfOrWebState extends State<_PdfOrWeb> {
             return NavigationDecision.prevent; // Batalkan loading di WebView
           },
         ),
-      )
-      ..loadRequest(Uri.parse(loadUrl));
+      );
 
     _setupCustomWidgetCallbacks();
+    _c.loadRequest(Uri.parse(loadUrl));
   }
 
   void _setupCustomWidgetCallbacks() {
     if (_c.platform is AndroidWebViewController) {
       final androidController = _c.platform as AndroidWebViewController;
+      final cookieManager = WebViewCookieManager().platform;
+      if (cookieManager is AndroidWebViewCookieManager) {
+        cookieManager.setAcceptThirdPartyCookies(androidController, true);
+      }
+      androidController.setMediaPlaybackRequiresUserGesture(false);
       androidController.setCustomWidgetCallbacks(
         onShowCustomWidget: (Widget widget, OnHideCustomWidgetCallback callback) {
           if (!mounted) return;
