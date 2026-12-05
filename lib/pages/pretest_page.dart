@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../services/api_client.dart';
-import '../core/storage.dart';
 import '../core/date_formatter.dart';
+import '../core/form_slot_utils.dart';
+import '../core/storage.dart';
 import '../routes.dart';
 import '../widgets/common.dart';
 import '../widgets/in_app_viewer_page.dart';
@@ -20,13 +21,11 @@ class _PretestPageState extends State<PretestPage> {
 
   bool loading = true;
   bool isFather = false;
-  Map<String, dynamic>? pretestItem;
+  List<FormSlotItem> _pretestSlots = [];
+  Map<String, Map<String, dynamic>> _scoresByType = {};
   Map<String, dynamic>? _legacyCoItem;
   Map<String, dynamic>? _legacyPssItem;
   bool pretestAck = false;
-
-  String _pretestUrl = '';
-  String _pretestPrefix = 'GFORM_PRETEST';
 
   @override
   void initState() {
@@ -36,82 +35,62 @@ class _PretestPageState extends State<PretestPage> {
 
   static const _kScoresCacheKey = 'patient_form_scores_v1';
 
-  // Load Form Link (always refresh online, fallback to cache offline)
+  // Load Form Links dynamically (always refresh online, fallback to cache offline)
   Future<void> _loadLinksAndData() async {
-    var links = await Prefs.getFormLinks();
-
-    try {
-      final apiConfig = await _api.getFormConfig();
-      await Prefs.setFormLinks(apiConfig);
-      links = apiConfig.map((k, v) => MapEntry(k, v.toString()));
-    } catch (e) {
-      debugPrint("⚠️ Pretest menggunakan cache tautan: $e");
-    }
-
-    String chosenUrl = '';
-    String chosenPrefix = 'GFORM_PRETEST';
-    if ((links['GFORM_PRETEST_LINK'] ?? '').trim().isNotEmpty) {
-      chosenUrl = links['GFORM_PRETEST_LINK']!.trim();
-      chosenPrefix = 'GFORM_PRETEST';
-    } else if ((links['GFORM_CO_PARTNER_LINK'] ?? '').trim().isNotEmpty) {
-      chosenUrl = links['GFORM_CO_PARTNER_LINK']!.trim();
-      chosenPrefix = 'GFORM_CO_PARTNER';
-    } else if ((links['GFORM_PRETEST_MOTHER_LINK'] ?? '').trim().isNotEmpty) {
-      chosenUrl = links['GFORM_PRETEST_MOTHER_LINK']!.trim();
-      chosenPrefix = 'GFORM_PRETEST_MOTHER';
-    }
+    final snapshot = await fetchFormConfigWithCache(_api);
+    final slots = extractPretestSlots(snapshot.links, snapshot.labels);
 
     if (mounted) {
       setState(() {
-        _pretestUrl = chosenUrl;
-        _pretestPrefix = chosenPrefix;
+        _pretestSlots = slots;
       });
     }
     await _bootstrap();
   }
 
-  Future<void> _syncAndRefresh() async {
+  Future<void> _syncAndRefresh({String? prefix}) async {
     try {
-      await _api.syncMyFormScore(prefix: _pretestPrefix);
+      await _api.syncMyFormScore(
+        prefix: prefix ?? (_pretestSlots.isNotEmpty ? _pretestSlots.first.prefix : 'GFORM_PRETEST'),
+      );
     } catch (_) {}
     await _loadLinksAndData();
   }
 
   void _applyScoreItems(List items, {required bool isFatherRole, required bool ack}) {
-    Map<String, dynamic>? pick(String k) {
-      for (final it in items) {
-        if (it is Map) {
-          final t = (it['kind'] ?? it['type'] as String?)?.toUpperCase();
-          if (t == k) {
-            return Map<String, dynamic>.from(it);
-          }
-        }
+    final byType = <String, Map<String, dynamic>>{};
+    for (final it in items) {
+      if (it is Map) {
+        final m = Map<String, dynamic>.from(it);
+        final typeStr = (m['type'] ?? '').toString().trim().toUpperCase();
+        final kindStr = (m['kind'] ?? '').toString().trim().toUpperCase();
+        if (typeStr.isNotEmpty) byType[typeStr] = m;
+        if (kindStr.isNotEmpty && !byType.containsKey(kindStr)) byType[kindStr] = m;
       }
-      return null;
     }
 
     num? numScore(Map<String, dynamic>? m) =>
         m == null ? null : num.tryParse('${m['score'] ?? ''}');
 
-    final pre = pick('PRETEST');
-    final co = pick('CO_PARTNER');
-    final pss = pick('PSS_NICU');
+    final pre = byType['PRETEST'];
+    final co = byType['CO_PARTNER'] ?? byType['PRE_CO'];
+    final pss = byType['PSS_NICU'] ?? byType['PRE_PSS'];
 
     // Avoid surfacing a false `0` PRETEST row when legacy CO_PARTNER / PSS_NICU holds a non-zero score
     final preScore = numScore(pre);
-    Map<String, dynamic>? primary = pre;
-    if (primary == null || (preScore == 0 && ((numScore(co) ?? 0) > 0 || (numScore(pss) ?? 0) > 0))) {
-      primary = ((numScore(co) ?? 0) > 0 ? co : null) ??
+    if (pre == null || (preScore == 0 && ((numScore(co) ?? 0) > 0 || (numScore(pss) ?? 0) > 0))) {
+      final resolved = ((numScore(co) ?? 0) > 0 ? co : null) ??
           ((numScore(pss) ?? 0) > 0 ? pss : null) ??
           pre ??
           co ??
           pss;
+      if (resolved != null) byType['PRETEST'] = resolved;
     }
 
     if (mounted) {
       setState(() {
         isFather = isFatherRole;
-        pretestItem = primary;
+        _scoresByType = byType;
         _legacyCoItem = co;
         _legacyPssItem = pss;
         pretestAck = ack;
@@ -150,10 +129,20 @@ class _PretestPageState extends State<PretestPage> {
     }
   }
 
-  bool get _isPretestDone =>
-      (pretestItem?['score'] != null) ||
-      (pretestItem?['submittedAt'] != null) ||
-      (pretestItem?['doneAt'] != null);
+  Map<String, dynamic>? _scoreForSlot(FormSlotItem slot) =>
+      _scoresByType[slot.type.toUpperCase()];
+
+  bool _isSlotDone(FormSlotItem slot) {
+    final item = _scoreForSlot(slot);
+    return (item?['score'] != null) ||
+        (item?['submittedAt'] != null) ||
+        (item?['doneAt'] != null);
+  }
+
+  int get _completedSlotsCount => _pretestSlots.where(_isSlotDone).length;
+
+  bool get _isAllPretestsDone =>
+      _pretestSlots.isNotEmpty && _completedSlotsCount >= _pretestSlots.length;
 
   Future<void> _markDoneAndGoHome() async {
     await Prefs.setBool('pretest_ack', true);
@@ -161,7 +150,7 @@ class _PretestPageState extends State<PretestPage> {
     Navigator.pushNamedAndRemoveUntil(context, Routes.homePatient, (_) => false);
   }
 
-  void _handleOpenForm(String title, String url) {
+  void _handleOpenForm(String title, String url, {String? prefix}) {
     if (url.isEmpty) {
       showAppSnackBar(context, message: "Tautan formulir belum tersedia.", isError: true);
       return;
@@ -184,20 +173,22 @@ class _PretestPageState extends State<PretestPage> {
         builder: (_) => InAppViewerPage(title: title, url: url),
       ),
     ).then((_) async {
-      await _syncAndRefresh();
+      await _syncAndRefresh(prefix: prefix);
     });
   }
 
   Widget _card({
-    required String title,
+    required FormSlotItem slot,
     required Map<String, dynamic>? item,
-    required String url,
   }) {
+    final title = slot.title;
+    final url = slot.url;
     final score = item?['score'];
     final submittedAt = item?['submittedAt'] ?? item?['doneAt'];
     final isDone = (score != null) || (submittedAt != null);
-    final hasLegacyCo = _legacyCoItem != null && _legacyCoItem != item && _legacyCoItem!['score'] != null;
-    final hasLegacyPss = _legacyPssItem != null && _legacyPssItem != item && _legacyPssItem!['score'] != null;
+    final isPrimary = slot.type == 'PRETEST';
+    final hasLegacyCo = isPrimary && _legacyCoItem != null && _legacyCoItem != item && _legacyCoItem!['score'] != null;
+    final hasLegacyPss = isPrimary && _legacyPssItem != null && _legacyPssItem != item && _legacyPssItem!['score'] != null;
 
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -400,7 +391,7 @@ class _PretestPageState extends State<PretestPage> {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () => _handleOpenForm(title, url),
+                  onPressed: () => _handleOpenForm(title, url, prefix: slot.prefix),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF10B981),
                     foregroundColor: Colors.white,
@@ -431,9 +422,10 @@ class _PretestPageState extends State<PretestPage> {
 
   @override
   Widget build(BuildContext context) {
-    final showButtonContinue = _isPretestDone && !pretestAck;
-    final showValidatedMsg = _isPretestDone && pretestAck;
-    final int completedCount = _isPretestDone ? 1 : 0;
+    final showButtonContinue = _isAllPretestsDone && !pretestAck;
+    final showValidatedMsg = _isAllPretestsDone && pretestAck;
+    final int totalSlots = _pretestSlots.isEmpty ? 1 : _pretestSlots.length;
+    final int completedCount = _completedSlotsCount;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -498,7 +490,7 @@ class _PretestPageState extends State<PretestPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Progress Evaluasi: $completedCount/1 Selesai',
+                                'Progress Evaluasi: $completedCount/$totalSlots Selesai',
                                 style: const TextStyle(
                                   fontFamily: 'Nunito',
                                   fontSize: 14,
@@ -513,7 +505,7 @@ class _PretestPageState extends State<PretestPage> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(999),
                           child: LinearProgressIndicator(
-                            value: completedCount / 1.0,
+                            value: (completedCount / totalSlots).clamp(0.0, 1.0),
                             minHeight: 8,
                             backgroundColor: const Color(0xFFBAE6FD),
                             color: const Color(0xFF10B981),
@@ -534,14 +526,44 @@ class _PretestPageState extends State<PretestPage> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Single Form Status Card
-                  _card(
-                    title: 'Kuesioner Pre-Test',
-                    item: pretestItem,
-                    url: _pretestUrl,
-                  ),
+                  if (_pretestSlots.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: const Column(
+                        children: [
+                          Icon(Icons.assignment_outlined, size: 42, color: Color(0xFF94A3B8)),
+                          SizedBox(height: 10),
+                          Text(
+                            'Formulir Pre-Test Belum Dikonfigurasi',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Silakan hubungi Admin apabila formulir Pre-Test belum muncul.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    for (final slot in _pretestSlots) ...[
+                      _card(slot: slot, item: _scoreForSlot(slot)),
+                      const SizedBox(height: 16),
+                    ],
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
 
                   if (showButtonContinue)
                     ConstrainedBox(

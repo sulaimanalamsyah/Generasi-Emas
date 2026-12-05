@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../services/api_client.dart';
-import '../core/storage.dart';
 import '../core/date_formatter.dart';
+import '../core/form_slot_utils.dart';
+import '../core/storage.dart';
 import '../routes.dart';
 import '../widgets/common.dart';
 import '../widgets/in_app_viewer_page.dart';
@@ -20,11 +21,13 @@ class _PosttestPageState extends State<PosttestPage> {
 
   bool loading = true;
   bool isFather = false;
+  String? _baseline;
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _standaloneItems = [];
 
-  // List Link Dinamis
-  final List<String> _postCoLinks = [];
-  final List<String> _postPssLinks = [];
+  // Map & List Link Dinamis (tanpa batas 5 sesi)
+  Map<int, FormSlotItem> _pairedCoSlots = {};
+  Map<int, FormSlotItem> _pairedPssSlots = {};
 
   @override
   void initState() {
@@ -66,48 +69,106 @@ class _PosttestPageState extends State<PosttestPage> {
   Future<void> _load() async {
     setState(() => loading = true);
 
-    var links = await Prefs.getFormLinks();
-
-    try {
-      final apiConfig = await _api.getFormConfig();
-      await Prefs.setFormLinks(apiConfig);
-      links = apiConfig.map((k, v) => MapEntry(k, v.toString()));
-    } catch (_) {}
-
-    _postCoLinks.clear();
-    _postPssLinks.clear();
-
-    for (int i = 1; i <= 5; i++) {
-      final urlCo = links['GFORM_POSTTEST_CO_${i}_LINK'] ?? '';
-      final urlPss = links['GFORM_POSTTEST_PSS_${i}_LINK'] ?? '';
-      _postCoLinks.add(urlCo.trim());
-      _postPssLinks.add(urlPss.trim());
-    }
+    final snapshot = await fetchFormConfigWithCache(_api);
+    final slotBundle = extractPosttestSlots(snapshot.links, snapshot.labels);
 
     final role = await Prefs.getRole();
     final isFatherRole = (role == 'father');
 
+    List<Map<String, dynamic>> mergeStandalone(
+      List<Map<String, dynamic>> backendStandalone,
+    ) {
+      final byKey = <String, Map<String, dynamic>>{};
+      for (final s in backendStandalone) {
+        final k = (s['key'] ?? s['prefix'] ?? '').toString();
+        if (k.isNotEmpty) byKey[k] = s;
+      }
+      for (final local in slotBundle.standalone) {
+        final existing = byKey[local.key];
+        if (existing != null) {
+          byKey[local.key] = {
+            ...existing,
+            'label': local.title,
+            'url': local.url,
+          };
+        } else {
+          byKey[local.key] = {
+            'key': local.key,
+            'prefix': local.prefix,
+            'type': local.type,
+            'label': local.title,
+            'url': local.url,
+            'score': null,
+            'doneAt': null,
+          };
+        }
+      }
+      final list = byKey.values.toList()
+        ..sort((a, b) => compareNaturalKey(
+              (a['key'] ?? '').toString(),
+              (b['key'] ?? '').toString(),
+            ));
+      return list;
+    }
+
     try {
       final dynamic res = await _api.getPosttests();
+      final baseline = res is Map ? res['baseline']?.toString() : null;
       final items = (res != null && res is Map && res['items'] is List)
           ? List<Map<String, dynamic>>.from(res['items'])
           : <Map<String, dynamic>>[];
-      await Prefs.setCachedJson(_kPosttestCacheKey, items);
+      final backendStandalone =
+          (res != null && res is Map && res['standaloneItems'] is List)
+              ? List<Map<String, dynamic>>.from(res['standaloneItems'])
+              : <Map<String, dynamic>>[];
+      final standaloneItems =
+          baseline != null ? mergeStandalone(backendStandalone) : <Map<String, dynamic>>[];
+
+      await Prefs.setCachedJson(_kPosttestCacheKey, {
+        'baseline': baseline,
+        'items': items,
+        'standaloneItems': standaloneItems,
+      });
 
       if (mounted) {
         setState(() {
           isFather = isFatherRole;
+          _baseline = baseline;
+          _pairedCoSlots = slotBundle.pairedCo;
+          _pairedPssSlots = slotBundle.pairedPss;
           _items = items;
+          _standaloneItems = standaloneItems;
           loading = false;
         });
       }
     } catch (e) {
       if (e is ApiError && e.status == 0) {
         final cached = await Prefs.getCachedJson(_kPosttestCacheKey);
-        if (cached is List && mounted) {
+        if (cached != null && mounted) {
+          String? cBaseline;
+          List<Map<String, dynamic>> cItems = [];
+          List<Map<String, dynamic>> cStandalone = [];
+          if (cached is List) {
+            cItems = cached.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+            if (cItems.isNotEmpty) cBaseline = 'cached';
+          } else if (cached is Map) {
+            cBaseline = cached['baseline']?.toString();
+            final rawIt = cached['items'];
+            if (rawIt is List) {
+              cItems = rawIt.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+            }
+            final rawSt = cached['standaloneItems'];
+            if (rawSt is List) {
+              cStandalone = rawSt.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+            }
+          }
           setState(() {
             isFather = isFatherRole;
-            _items = cached.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+            _baseline = cBaseline;
+            _pairedCoSlots = slotBundle.pairedCo;
+            _pairedPssSlots = slotBundle.pairedPss;
+            _items = cItems;
+            _standaloneItems = cStandalone;
             loading = false;
           });
           return;
@@ -116,6 +177,8 @@ class _PosttestPageState extends State<PosttestPage> {
       if (mounted) {
         setState(() {
           isFather = isFatherRole;
+          _pairedCoSlots = slotBundle.pairedCo;
+          _pairedPssSlots = slotBundle.pairedPss;
           loading = false;
         });
       }
@@ -302,7 +365,10 @@ class _PosttestPageState extends State<PosttestPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isEmpty = !loading && _items.isEmpty;
+    final bool isPretestLocked =
+        !loading && _baseline == null && _items.isEmpty && _standaloneItems.isEmpty;
+    final bool hasNoForms =
+        !loading && !isPretestLocked && _items.isEmpty && _standaloneItems.isEmpty;
     final bool isLargeText = MediaQuery.textScalerOf(context).scale(14) > 18;
 
     return Scaffold(
@@ -352,7 +418,7 @@ class _PosttestPageState extends State<PosttestPage> {
                     ),
 
                   // [PREREQUISITE GUARD] Locked Pretest Uncompleted View
-                  if (isEmpty)
+                  if (isPretestLocked)
                     Container(
                       margin: const EdgeInsets.only(top: 20),
                       padding: const EdgeInsets.all(24),
@@ -437,76 +503,110 @@ class _PosttestPageState extends State<PosttestPage> {
                     ),
 
                   // [ACTIVE POSTTEST] Active Evaluation Cards & Summary Scores
-                  if (!isEmpty) ...[
-                    const Text(
-                      'Ringkasan Rata-Rata Nilai',
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Color(0xFF0F172A),
+                  if (hasNoForms)
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    if (isLargeText) ...[
-                      _summaryCard(
-                        'CO Partner',
-                        'CO_PARTNER',
-                        const Color(0xFF10B981),
-                        const Color(0xFFD1FAE5),
-                      ),
-                      const SizedBox(height: 12),
-                      _summaryCard(
-                        'PSS:NICU',
-                        'PSS_NICU',
-                        const Color(0xFF0EA5E9),
-                        const Color(0xFFE0F2FE),
-                      ),
-                    ] else
-                      Row(
+                      child: const Column(
                         children: [
-                          Expanded(
-                            child: _summaryCard(
-                              'CO Partner',
-                              'CO_PARTNER',
-                              const Color(0xFF10B981),
-                              const Color(0xFFD1FAE5),
+                          Icon(Icons.assignment_outlined, size: 42, color: Color(0xFF94A3B8)),
+                          SizedBox(height: 10),
+                          Text(
+                            'Belum Ada Formulir Post-Test Aktif',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _summaryCard(
-                              'PSS:NICU',
-                              'PSS_NICU',
-                              const Color(0xFF0EA5E9),
-                              const Color(0xFFE0F2FE),
-                            ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Formulir Post-Test yang ditambahkan di Portal Admin akan tampil otomatis di halaman ini.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
-
-                    const SizedBox(height: 24),
-                    const Text(
-                      'Daftar Evaluasi',
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Color(0xFF0F172A),
-                      ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 14, top: 4),
-                      child: Text(
-                        'Kerjakan secara berurutan sesuai jadwal.',
+
+                  if (!isPretestLocked && !hasNoForms) ...[
+                    if (_items.isNotEmpty) ...[
+                      const Text(
+                        'Ringkasan Rata-Rata Nilai',
                         style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          color: Color(0xFF64748B),
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Color(0xFF0F172A),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
+
+                      if (isLargeText) ...[
+                        _summaryCard(
+                          'CO Partner',
+                          'CO_PARTNER',
+                          const Color(0xFF10B981),
+                          const Color(0xFFD1FAE5),
+                        ),
+                        const SizedBox(height: 12),
+                        _summaryCard(
+                          'PSS:NICU',
+                          'PSS_NICU',
+                          const Color(0xFF0EA5E9),
+                          const Color(0xFFE0F2FE),
+                        ),
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _summaryCard(
+                                'CO Partner',
+                                'CO_PARTNER',
+                                const Color(0xFF10B981),
+                                const Color(0xFFD1FAE5),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _summaryCard(
+                                'PSS:NICU',
+                                'PSS_NICU',
+                                const Color(0xFF0EA5E9),
+                                const Color(0xFFE0F2FE),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Daftar Evaluasi Terjadwal',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 14, top: 4),
+                        child: Text(
+                          'Kerjakan secara berurutan sesuai jadwal.',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ],
 
                     ..._items.map((item) {
                       final n = item['n'] as int;
@@ -514,24 +614,34 @@ class _PosttestPageState extends State<PosttestPage> {
                       final dueAt = DateTime.parse(dueAtStr).toLocal();
                       final now = DateTime.now();
 
+                      final urlCo = _pairedCoSlots[n]?.url ?? (item['coUrl'] ?? '').toString().trim();
+                      final urlPss = _pairedPssSlots[n]?.url ?? (item['pssUrl'] ?? '').toString().trim();
+                      final labelCo = _pairedCoSlots[n]?.title ?? (item['coLabel'] ?? 'CO Partner').toString();
+                      final labelPss = _pairedPssSlots[n]?.title ?? (item['pssLabel'] ?? 'PSS:NICU').toString();
+                      final hasCoSlot = urlCo.isNotEmpty || item['coPartner'] != null;
+                      final hasPssSlot = urlPss.isNotEmpty || item['pssNicu'] != null;
+
                       final isLockedTime = now.isBefore(dueAt);
                       bool isLockedSeq = false;
                       if (n > 1) {
                         try {
                           final prevItem = _items.firstWhere((e) => e['n'] == n - 1);
-                          final prevCo = prevItem['coPartner'];
-                          final prevPss = prevItem['pssNicu'];
-                          if (prevCo == null || prevPss == null) {
+                          final prevCoUrl = _pairedCoSlots[n - 1]?.url ?? (prevItem['coUrl'] ?? '').toString().trim();
+                          final prevPssUrl = _pairedPssSlots[n - 1]?.url ?? (prevItem['pssUrl'] ?? '').toString().trim();
+                          final needPrevCo = prevCoUrl.isNotEmpty || prevItem['coPartner'] != null;
+                          final needPrevPss = prevPssUrl.isNotEmpty || prevItem['pssNicu'] != null;
+                          if ((needPrevCo && prevItem['coPartner'] == null) ||
+                              (needPrevPss && prevItem['pssNicu'] == null)) {
                             isLockedSeq = true;
                           }
                         } catch (_) {}
                       }
 
                       final isLocked = isLockedTime || isLockedSeq;
-                      final isCompleted = item['coPartner'] != null && item['pssNicu'] != null;
-
-                      final urlCo = (n - 1 < _postCoLinks.length) ? _postCoLinks[n - 1] : '';
-                      final urlPss = (n - 1 < _postPssLinks.length) ? _postPssLinks[n - 1] : '';
+                      final isCompleted =
+                          (!hasCoSlot || item['coPartner'] != null) &&
+                          (!hasPssSlot || item['pssNicu'] != null) &&
+                          (hasCoSlot || hasPssSlot);
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 16),
@@ -614,37 +724,179 @@ class _PosttestPageState extends State<PosttestPage> {
                                 ),
                               ),
                             if (!isLocked) ...[
-                              const Divider(height: 1, thickness: 0.5, color: Color(0xFFE2E8F0)),
-                              _subItem(
-                                'CO Partner',
-                                item['coPartner'],
-                                () => _handleOpenForm(
-                                  'Evaluasi $n: CO Partner',
-                                  urlCo,
-                                  prefix: 'GFORM_POSTTEST_CO_$n',
+                              if (hasCoSlot) ...[
+                                const Divider(height: 1, thickness: 0.5, color: Color(0xFFE2E8F0)),
+                                _subItem(
+                                  labelCo,
+                                  item['coPartner'],
+                                  () => _handleOpenForm(
+                                    'Evaluasi $n: $labelCo',
+                                    urlCo,
+                                    prefix: 'GFORM_POSTTEST_CO_$n',
+                                  ),
                                 ),
-                              ),
-                              const Divider(height: 1, indent: 16, endIndent: 16, thickness: 0.5, color: Color(0xFFE2E8F0)),
-                              _subItem(
-                                'PSS:NICU',
-                                item['pssNicu'],
-                                () => _handleOpenForm(
-                                  'Evaluasi $n: PSS:NICU',
-                                  urlPss,
-                                  prefix: 'GFORM_POSTTEST_PSS_$n',
+                              ],
+                              if (hasPssSlot) ...[
+                                const Divider(height: 1, indent: 16, endIndent: 16, thickness: 0.5, color: Color(0xFFE2E8F0)),
+                                _subItem(
+                                  labelPss,
+                                  item['pssNicu'],
+                                  () => _handleOpenForm(
+                                    'Evaluasi $n: $labelPss',
+                                    urlPss,
+                                    prefix: 'GFORM_POSTTEST_PSS_$n',
+                                  ),
                                 ),
-                              ),
+                              ],
                               const SizedBox(height: 8),
                             ]
                           ],
                         ),
                       );
                     }),
+
+                    if (_standaloneItems.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Post-Test Mandiri / Tambahan',
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 14, top: 4),
+                        child: Text(
+                          'Formulir evaluasi Post-Test tunggal yang ditambahkan Admin.',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                      for (final st in _standaloneItems)
+                        _buildStandaloneCard(st, isLargeText: isLargeText),
+                    ],
                   ],
                   const SizedBox(height: 30),
                 ],
               ),
             ),
+      ),
+    );
+  }
+
+  Widget _buildStandaloneCard(Map<String, dynamic> st, {required bool isLargeText}) {
+    final label = (st['label'] ?? 'Post-Test').toString();
+    final url = (st['url'] ?? '').toString().trim();
+    final prefix = (st['prefix'] ?? '').toString();
+    final score = st['score'];
+    final doneAt = st['doneAt'];
+    final isDone = score != null || doneAt != null;
+
+    final openBtn = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: ElevatedButton.icon(
+        onPressed: () => _handleOpenForm(label, url, prefix: prefix),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF10B981),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+        label: Text(
+          isDone ? 'Buka' : 'Isi',
+          style: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: isDone ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isDone ? const Color(0xFFD1FAE5) : const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isDone ? Icons.check_circle_rounded : Icons.assignment_outlined,
+                  color: isDone ? const Color(0xFF059669) : const Color(0xFF0284C7),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isDone ? const Color(0xFFD1FAE5) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        score != null
+                            ? 'Skor: ${AppDateFormatter.score(score)}'
+                            : (isDone ? 'Selesai' : 'Belum Dikerjakan'),
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isDone ? const Color(0xFF047857) : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!isLargeText) ...[
+                const SizedBox(width: 8),
+                openBtn,
+              ],
+            ],
+          ),
+          if (isLargeText) ...[
+            const SizedBox(height: 12),
+            openBtn,
+          ],
+        ],
       ),
     );
   }

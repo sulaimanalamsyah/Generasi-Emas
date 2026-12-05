@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/form_slot_utils.dart';
+import '../../services/api_client.dart';
 import '../../widgets/common.dart';
 import '../../widgets/in_app_viewer_page.dart';
-import '../../core/storage.dart';
-import '../../services/api_client.dart';
 
 class QuizNursePage extends StatefulWidget {
   const QuizNursePage({super.key});
@@ -15,31 +15,13 @@ class _QuizNursePageState extends State<QuizNursePage> {
   final _api = ApiClient();
   bool _loading = true;
 
-  List<_QuizItem> _items = [
-    const _QuizItem(
-      title: 'Quiz FINC & FCC Dasar',
-      desc: 'Pengetahuan dasar Family Involvement in Neonatal Care (FINC) & Family-Centered Care (FCC).',
-      url: '',
-      icon: Icons.menu_book_rounded,
-      color: Color(0xFF10B981),
-      bgColor: Color(0xFFD1FAE5),
-    ),
-    const _QuizItem(
-      title: 'Komunikasi & Dukungan Psikososial',
-      desc: 'Latihan komunikasi terapeutik dan dukungan psikososial untuk keluarga di ruang NICU.',
-      url: '',
-      icon: Icons.forum_outlined,
-      color: Color(0xFF0284C7),
-      bgColor: Color(0xFFE0F2FE),
-    ),
-    const _QuizItem(
-      title: 'Kolaborasi Perawatan Neonatus',
-      desc: 'Koordinasi dengan orang tua dalam tindakan non-invasif & edukasi laktasi terstruktur.',
-      url: '',
-      icon: Icons.handshake_outlined,
-      color: Color(0xFF6366F1),
-      bgColor: Color(0xFFEEF2FF),
-    ),
+  List<_QuizItem> _items = [];
+
+  static const _iconPalette = [
+    (icon: Icons.menu_book_rounded, color: Color(0xFF10B981), bgColor: Color(0xFFD1FAE5)),
+    (icon: Icons.forum_outlined, color: Color(0xFF0284C7), bgColor: Color(0xFFE0F2FE)),
+    (icon: Icons.handshake_outlined, color: Color(0xFF6366F1), bgColor: Color(0xFFEEF2FF)),
+    (icon: Icons.quiz_outlined, color: Color(0xFF0EA5E9), bgColor: Color(0xFFE0F2FE)),
   ];
 
   @override
@@ -48,105 +30,24 @@ class _QuizNursePageState extends State<QuizNursePage> {
     _loadLinks();
   }
 
-  static const _canonicalKeys = {
-    'GFORM_NURSE_QUIZ_FINC_LINK',
-    'GFORM_NURSE_QUIZ_KOMUNIKASI_LINK',
-    'GFORM_NURSE_QUIZ_KOLABORASI_LINK',
-  };
-
   Future<void> _loadLinks() async {
     setState(() => _loading = true);
-    var links = await Prefs.getFormLinks();
-    var labels = await Prefs.getFormLabels();
-
-    try {
-      final results = await Future.wait([
-        _api.getFormConfig(),
-        _api.getFormConfigMeta(),
-      ]);
-      final apiConfig = results[0];
-      if (apiConfig.isNotEmpty) {
-        await Prefs.setFormLinks(apiConfig);
-        links = apiConfig.map((k, v) => MapEntry(k, v.toString()));
-      }
-      final meta = results[1];
-      final metaLinks = meta['links'];
-      if (metaLinks is Map && metaLinks.isNotEmpty && apiConfig.isEmpty) {
-        final typedLinks = metaLinks.map((k, v) => MapEntry(k.toString(), v));
-        await Prefs.setFormLinks(typedLinks);
-        links = typedLinks.map((k, v) => MapEntry(k, v.toString()));
-      }
-      final metaLabels = meta['labels'];
-      if (metaLabels is Map && metaLabels.isNotEmpty) {
-        final typedLabels = metaLabels.map((k, v) => MapEntry(k.toString(), v));
-        await Prefs.setFormLabels(typedLabels);
-        labels = typedLabels.map((k, v) => MapEntry(k, v.toString()));
-      }
-    } catch (_) {}
+    final snapshot = await fetchFormConfigWithCache(_api);
+    final slots = extractNurseQuizSlots(snapshot.links, snapshot.labels);
 
     if (mounted) {
       setState(() {
-        final url0 = links['GFORM_NURSE_QUIZ_FINC_LINK'] ?? '';
-        final url1 = links['GFORM_NURSE_QUIZ_KOMUNIKASI_LINK'] ?? '';
-        final url2 = links['GFORM_NURSE_QUIZ_KOLABORASI_LINK'] ?? '';
-
-        String labelOr(String key, String fallback) {
-          final lbl = (labels[key] ?? '').trim();
-          return lbl.isNotEmpty ? lbl : fallback;
-        }
-
-        final nextItems = <_QuizItem>[
-          _QuizItem(
-            title: labelOr('GFORM_NURSE_QUIZ_FINC_LINK', 'Kuis FINC & FCC Dasar'),
-            desc: 'Pengetahuan dasar Family Involvement in Neonatal Care (FINC) & Family-Centered Care (FCC).',
-            url: url0.trim(),
-            icon: Icons.menu_book_rounded,
-            color: const Color(0xFF10B981),
-            bgColor: const Color(0xFFD1FAE5),
-          ),
-          _QuizItem(
-            title: labelOr('GFORM_NURSE_QUIZ_KOMUNIKASI_LINK', 'Komunikasi & Dukungan Psikososial'),
-            desc: 'Latihan komunikasi terapeutik dan dukungan psikososial untuk keluarga di ruang NICU.',
-            url: url1.trim(),
-            icon: Icons.forum_outlined,
-            color: const Color(0xFF0284C7),
-            bgColor: const Color(0xFFE0F2FE),
-          ),
-          _QuizItem(
-            title: labelOr('GFORM_NURSE_QUIZ_KOLABORASI_LINK', 'Kolaborasi Perawatan Neonatus'),
-            desc: 'Koordinasi dengan orang tua dalam tindakan non-invasif & edukasi laktasi terstruktur.',
-            url: url2.trim(),
-            icon: Icons.handshake_outlined,
-            color: const Color(0xFF6366F1),
-            bgColor: const Color(0xFFEEF2FF),
-          ),
+        _items = [
+          for (int i = 0; i < slots.length; i++)
+            _QuizItem(
+              title: slots[i].title,
+              desc: 'Formulir evaluasi klinis perawat NICU (Model I-FINC).',
+              url: slots[i].url,
+              icon: _iconPalette[i % _iconPalette.length].icon,
+              color: _iconPalette[i % _iconPalette.length].color,
+              bgColor: _iconPalette[i % _iconPalette.length].bgColor,
+            ),
         ];
-
-        // Dynamically append any additional GFORM_NURSE_QUIZ_*_LINK configured by Admin
-        final extraKeys = links.keys
-            .where((k) =>
-                k.startsWith('GFORM_NURSE_QUIZ_') &&
-                k.endsWith('_LINK') &&
-                !_canonicalKeys.contains(k) &&
-                (links[k] ?? '').trim().isNotEmpty)
-            .toList()
-          ..sort();
-
-        for (final k in extraKeys) {
-          final pretty = k
-              .replaceAll(RegExp(r'^GFORM_NURSE_QUIZ_|_LINK$'), '')
-              .replaceAll('_', ' ');
-          nextItems.add(_QuizItem(
-            title: labelOr(k, 'Kuis Perawat: $pretty'),
-            desc: 'Formulir evaluasi klinis tambahan untuk perawat NICU.',
-            url: (links[k] ?? '').trim(),
-            icon: Icons.quiz_outlined,
-            color: const Color(0xFF0EA5E9),
-            bgColor: const Color(0xFFE0F2FE),
-          ));
-        }
-
-        _items = nextItems;
         _loading = false;
       });
     }
@@ -268,7 +169,44 @@ class _QuizNursePageState extends State<QuizNursePage> {
                   ),
 
                   // Quiz Items List
-                  ..._items.map((item) => _buildQuizCard(item)),
+                  if (_items.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: const Column(
+                        children: [
+                          Icon(Icons.quiz_outlined, size: 42, color: Color(0xFF94A3B8)),
+                          SizedBox(height: 10),
+                          Text(
+                            'Belum Ada Kuis Perawat Terkonfigurasi',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Kuis yang ditambahkan melalui Portal Admin akan otomatis tampil di sini.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: Color(0xFF64748B),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ..._items.map((item) => _buildQuizCard(item)),
 
                   const SizedBox(height: 32),
                 ],

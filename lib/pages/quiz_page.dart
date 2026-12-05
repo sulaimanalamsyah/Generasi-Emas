@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../services/api_client.dart';
-import '../core/storage.dart';
 import '../core/date_formatter.dart';
+import '../core/form_slot_utils.dart';
+import '../core/storage.dart';
 import '../widgets/common.dart';
 import '../widgets/in_app_viewer_page.dart';
 import '../widgets/loading_overlay.dart';
@@ -38,76 +39,19 @@ class _QuizPageState extends State<QuizPage> {
   Future<void> _loadData() async {
     setState(() => _loading = true);
 
-    Map<String, String> links = await Prefs.getFormLinks();
-    Map<String, String> labels = await Prefs.getFormLabels();
+    final snapshot = await fetchFormConfigWithCache(_api);
+    final slots = extractPatientQuizSlots(snapshot.links, snapshot.labels);
 
-    try {
-      final results = await Future.wait([
-        _api.getFormConfig(),
-        _api.getFormConfigMeta(),
-      ]);
-      final apiConfig = results[0];
-      if (apiConfig.isNotEmpty) {
-        await Prefs.setFormLinks(apiConfig);
-        links = apiConfig.map((k, v) => MapEntry(k, v.toString()));
-      }
-      final meta = results[1];
-      final metaLinks = meta['links'];
-      if (metaLinks is Map && metaLinks.isNotEmpty && apiConfig.isEmpty) {
-        final typedLinks = metaLinks.map((k, v) => MapEntry(k.toString(), v));
-        await Prefs.setFormLinks(typedLinks);
-        links = typedLinks.map((k, v) => MapEntry(k, v.toString()));
-      }
-      final metaLabels = meta['labels'];
-      if (metaLabels is Map && metaLabels.isNotEmpty) {
-        final typedLabels = metaLabels.map((k, v) => MapEntry(k.toString(), v));
-        await Prefs.setFormLabels(typedLabels);
-        labels = typedLabels.map((k, v) => MapEntry(k, v.toString()));
-      }
-    } catch (_) {}
-
-    // Collect only LINK keys, stripping _LINK suffix for clean title derivation.
-    // Keys like GFORM_QUIZ_1_LINK, GFORM_QUIZ_2_LINK, GFORM_QUIZ_LINK are supported.
-    final List<Map<String, String?>> collectedQuizzes = [];
-    links.forEach((key, url) {
-      if (key.startsWith('GFORM_QUIZ') && key.endsWith('_LINK') && url.trim().isNotEmpty) {
-        collectedQuizzes.add({'key': key, 'url': url.trim(), 'title': null, 'score': null});
-      }
-    });
-
-    // Fallback: bare GFORM_QUIZ_LINK or GFORM_QUIZ (legacy single-quiz)
-    if (collectedQuizzes.isEmpty) {
-      final fallbackUrl = links['GFORM_QUIZ_LINK'] ?? links['GFORM_QUIZ'] ?? '';
-      if (fallbackUrl.trim().isNotEmpty) {
-        collectedQuizzes.add({
-          'key': 'GFORM_QUIZ_LINK',
-          'url': fallbackUrl.trim(),
-          'title': null,
-          'score': null,
-        });
-      } else {
-        // No links configured at all — show empty placeholder
-        collectedQuizzes.add({
-          'key': 'GFORM_QUIZ_LINK',
-          'url': '',
-          'title': null,
-          'score': null,
-        });
-      }
-    }
-
-    // Sort alphabetically by key so numbering is deterministic
-    collectedQuizzes.sort((a, b) => (a['key'] ?? '').compareTo(b['key'] ?? ''));
-
-    // Assign custom Admin label if provided, else sequential "Kuis Edukasi X"
-    for (int i = 0; i < collectedQuizzes.length; i++) {
-      final k = collectedQuizzes[i]['key'] ?? '';
-      final customLabel = (labels[k] ?? '').trim();
-      collectedQuizzes[i] = {
-        ...collectedQuizzes[i],
-        'title': customLabel.isNotEmpty ? customLabel : 'Kuis Edukasi ${i + 1}',
-      };
-    }
+    final List<Map<String, String?>> collectedQuizzes = slots
+        .map((s) => <String, String?>{
+              'key': s.key,
+              'prefix': s.prefix,
+              'type': s.type,
+              'title': s.title,
+              'url': s.url,
+              'score': null,
+            })
+        .toList();
 
     final role = await Prefs.getRole();
     final isFatherRole = (role == 'father');
@@ -153,19 +97,16 @@ class _QuizPageState extends State<QuizPage> {
 
       final String? singleScore = avgScore != null ? AppDateFormatter.score(avgScore) : null;
       for (int i = 0; i < collectedQuizzes.length; i++) {
-        final key = collectedQuizzes[i]['key'] ?? '';
-        final keyIndexMatch = RegExp(r'QUIZ_(\d+)').firstMatch(key);
-        final quizType = keyIndexMatch != null ? 'QUIZ_${keyIndexMatch.group(1)}' : 'QUIZ_${i + 1}';
+        final expectedType = (collectedQuizzes[i]['type'] ?? '').toUpperCase();
         final matchedScore = quizzes.where((q) {
-          final t = (q['kind'] ?? q['type'])?.toString().toUpperCase() ?? '';
-          return t == quizType;
+          final typeVal = (q['type'] ?? '').toString().toUpperCase();
+          final kindVal = (q['kind'] ?? '').toString().toUpperCase();
+          return typeVal == expectedType || kindVal == expectedType;
         }).firstOrNull;
 
         final perQuizScore = matchedScore != null && matchedScore['score'] != null
             ? AppDateFormatter.score(matchedScore['score'])
-            : (quizzes.length == 1 || (i == 0 && collectedQuizzes.length == 1))
-                ? singleScore
-                : (quizzes.isNotEmpty && collectedQuizzes.length == 1 ? singleScore : null);
+            : (quizzes.isNotEmpty && collectedQuizzes.length == 1 ? singleScore : null);
 
         collectedQuizzes[i] = {
           ...collectedQuizzes[i],
@@ -457,7 +398,39 @@ class _QuizPageState extends State<QuizPage> {
                     const SizedBox(height: 12),
 
                     // ── Dynamic Quiz Cards ──────────────────────────────────
-                    ..._quizItems.map((item) {
+                    if (_quizItems.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(Icons.quiz_outlined, size: 42, color: Color(0xFF94A3B8)),
+                            SizedBox(height: 10),
+                            Text(
+                              'Belum Ada Kuis Pasien Terkonfigurasi',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'Nunito',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Kuis yang ditambahkan melalui Portal Admin akan otomatis tampil di sini.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF64748B)),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ..._quizItems.map((item) {
                       final itemKey = item['key'];
                       final itemTitle = item['title'] ?? 'Kuis Edukasi';
                       final itemUrl = item['url'] ?? '';
