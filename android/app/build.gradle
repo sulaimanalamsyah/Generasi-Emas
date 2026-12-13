@@ -56,10 +56,14 @@ android {
                 : signingConfigs.debug
         }
         release {
-            // Use release keystore if key.properties exists; otherwise fall back to debug
-            signingConfig = keystorePropertiesFile.exists()
-                ? signingConfigs.release
-                : signingConfigs.debug
+            // Fail fast on release builds if key.properties is absent instead of silently signing with debug key
+            if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') } && !keystorePropertiesFile.exists()) {
+                throw new GradleException("Missing android/key.properties for release signing. Create it before building a release artifact.")
+            }
+            signingConfig = signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

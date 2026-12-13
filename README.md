@@ -49,16 +49,17 @@ Parents with preterm or critically ill newborns in the NICU often face anxiety, 
 
 ## 4. Features
 
-- **Accessibility & Adaptive Chrome:** Unclamped dynamic OS font scaling across all screens using `Flexible`, `Expanded`, `Wrap`, `IntrinsicHeight`, `ResponsiveActionButtonBar`, and `SingleChildScrollView`; consistent dark-icon `kLightSystemUiOverlayStyle` status bars; unified `EnicarePickerField` / `showEnicareOptionSheet` / `showEnicareDatePicker` pickers; reader scroll-lock toggle (`EnicareReaderSectionFrame`); `48x48 dp` minimum touch targets; and `SafeArea`-protected screens & bottom sheets.
+- **Accessibility & Adaptive Chrome:** Unclamped dynamic OS font scaling across all screens using `Flexible`, `Expanded`, `Wrap`, `ResponsiveActionButtonBar`, and `SingleChildScrollView`; consistent dark-icon `kLightSystemUiOverlayStyle` status bars; unified `EnicarePickerField` / `showEnicareOptionSheet` / `showEnicareDatePicker` pickers; reader scroll-lock toggle (`EnicareReaderSectionFrame`); `48x48 dp` minimum touch targets; and `SafeArea`-protected screens & bottom sheets (`useSafeArea: true`).
+- **Start Page Guides & Community:** Start Page access to **Panduan Registrasi & Aplikasi** (Admin-configurable video/PDF links including Google Drive & external links) and a dedicated **WhatsApp Group** card.
 - **Mode Tamu (Guest Access):** Instant unauthenticated access to `Video`, `Modul`, `Referensi`, Banner Carousel links, `Minimal Guest Profile`, app version footer on Start/Profile, explicit exit buttons back to Start (`Keluar dari Mode Tamu`), and interactive gate modals guiding users to login/register for clinical features.
 - **Clinical Care Workflows (Ibu & Ayah):**
   - 14-slot hourly **Jadwal Aktivitas Ibu di NICU** (`06.00–06.00` WIB) with real-time `"Sedang Berlangsung"` highlight on Home & `GuidePage`.
-  - 14-day **Logbook Ibu** matrix + **Jurnal Bayi** daily clinical summary (target for tapped notification reminders).
+  - 14-day **Logbook Ibu** with Admin-configurable dynamic maternal activity checklists, nurse accompaniment records (blue accent cue), 14-day FINC date window cues in the calendar picker, and **Jurnal Bayi** daily clinical summary (target for tapped notification reminders).
   - **Infant Growth Analytics:** WHO Z-Score Weight/Length/Head Circumference curves with `0 kg` ELBW/BBLR floor, **Berat Saat Lahir (`BBL`)** baseline marker at Month 0, preterm/BBLR clinical disclaimer banner, and offline read-through caching.
-  - **Pre-Test, Post-Test 1–5 & Kuis:** Dynamic Google Form links & labels from CMS with automatic `POST /api/forms/sync-me` score refresh upon closing `InAppViewerPage`.
-  - **Partner Linking:** WhatsApp-verified read-only Father monitoring linked via maternal approval.
-- **Clinical Nurse Dashboard (`Perawat`):** Admin-managed salutation (`Ns.`, `Dr.`, `Bd.`, or omitted when empty), patient claiming (`Pasien Binaan`), growth curve clinical validation & notes, tab-locked `NestedScrollView` patient details, per-patient score sync (`?patientId=`), dynamic `Kuis Perawat`, and team Brainstorming view.
-- **Dynamic Daily Reminders:** `flutter_local_notifications` scheduled daily in WIB synced dynamically with server `NOTIF_SCHEDULES_JSON` and gated by `User.notificationsEnabled`.
+  - **Unlimited Dynamic Evaluations (Pre-Test, Post-Test & Kuis):** CMS-driven dynamic slots for Pre-Test, Post-Test (both paired rounds and standalone forms), and Patient Quizzes with automatic `POST /api/forms/sync-me` score refresh upon closing `InAppViewerPage`.
+  - **Partner Linking & Account Security:** WhatsApp-verified read-only Father monitoring linked via maternal approval, plus direct in-app **Ubah Kata Sandi** (`POST /api/me/change-password`) enforcing the 5-rule registration password policy without requiring OTP.
+- **Clinical Nurse Dashboard (`Perawat`):** Admin-managed salutation (`Ns.`, `Dr.`, `Bd.`, or omitted when empty), patient claiming (`Pasien Binaan`), growth curve clinical validation & notes, tab-locked `NestedScrollView` patient details, per-patient score sync (`?patientId=`), dynamic Admin-only `Kuis Perawat`, and team Brainstorming view.
+- **Dynamic Daily Reminders:** `flutter_local_notifications` scheduled daily in WIB synced dynamically with server `NOTIF_SCHEDULES_JSON` and gated by `User.notificationsEnabled`, paired with idempotent FCM listener lifecycle management.
 
 ---
 
@@ -97,7 +98,8 @@ flowchart LR
 ```text
 Generasi_Emas/
 |-- android/
-|   |-- app/build.gradle                 # com.enicare.app, compileSdk 37, desugaring, release signing
+|   |-- app/build.gradle                 # com.enicare.app, compileSdk 37, R8 shrinking, fail-fast release signing
+|   |-- app/proguard-rules.pro           # R8 keep rules for Flutter engine, Firebase, and Play Core
 |   |-- settings.gradle                  # AGP 9.3.1, Kotlin 2.4.20, google-services 4.4.4
 |   `-- gradle/wrapper/                  # Gradle 9.5.0
 |-- assets/
@@ -105,17 +107,19 @@ Generasi_Emas/
 |-- lib/
 |   |-- main.dart, app.dart, routes.dart # App init, Material 3 ThemeData, route table
 |   |-- firebase_options.dart            # Firebase platform options
-|   |-- core/                            # age_calculator, constants, date_formatter, link_utils,
-|   |                                    # maternal_guide_data, partner_sync, pdf_helper, storage,
-|   |                                    # weight_formatter, youtube_helper
+|   |-- core/                            # age_calculator, constants, date_formatter, form_slot_utils,
+|   |                                    # link_utils, maternal_guide_data, partner_sync, pdf_helper,
+|   |                                    # storage, weight_formatter, youtube_helper
 |   |-- services/                        # api_client.dart, fcm_service.dart
-|   |-- shells/                          # patient_shell.dart, nurse_shell_4.dart
+|   |-- shells/                          # patient_shell.dart
 |   |-- widgets/                         # common.dart, growth_chart.dart, in_app_viewer_page.dart, loading_overlay.dart
-|   |-- pages/                           # Patient, Guest, Auth, Consent, Logbook, Journal, Growth, Evaluations
+|   |-- pages/                           # Patient, Guest, Auth, Consent, App Guide, Logbook, Journal, Growth, Evaluations
 |   `-- pages/nurse/                     # home_nurse_page, nurse_agg_page, patient_detail_page,
 |                                        # nurse_assign_patient_page, quiz_nurse_page, brainstorming_nurse_page
 `-- test/
-    `-- weight_formatter_test.dart       # Unit tests for weights, nurse salutations, scores, NICU active slot
+    |-- weight_formatter_test.dart       # Unit tests for weights, nurse salutations, scores, NICU active slot
+    |-- form_slot_utils_test.dart        # Dynamic Pre-Test, Post-Test, Patient Quiz & Nurse Quiz slot tests
+    `-- logbook_options_test.dart        # Dynamic logbook options, nurse cue & playable video URL tests
 ```
 
 ---
@@ -139,11 +143,14 @@ flutter run
 ```
 
 ### Release Builds (Android)
+Release builds enable **R8 code shrinking & obfuscation** (`minifyEnabled true`, `shrinkResources true`) and **fail fast** if `android/key.properties` is missing (preventing accidental debug-signed release artifacts).
+
 1. Ensure `android/key.properties` is populated with your upload keystore credentials.
-2. Build APK or AAB:
+2. Build split APKs or an App Bundle and verify the signing certificate:
    ```bash
-   flutter build apk --release
+   flutter build apk --release --split-per-abi
    flutter build appbundle --release
+   apksigner verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
    ```
 
 ---
@@ -159,12 +166,14 @@ flutter run
 | `dev_API_BASE_URL`, `dev_APP_ENV` | Local/preview API URL and label |
 | `APP_NAME` | Display application name (`ENICare`) |
 | `API_TIMEOUT_SECONDS` | Default HTTP timeout duration (note: score sync uses an explicit 45s budget) |
+| `ENABLE_FCM` | Controls FCM token sync (`true` by default; local daily reminders remain active when `false`) |
 
 ---
 
 ## 10. Security
 
-- **Credential Storage:** Access tokens are persisted in platform-encrypted storage via `flutter_secure_storage`; Guest mode explicitly skips authenticated calls until login.
+- **Credential Storage & Backups:** Access tokens are persisted in platform-encrypted storage via `flutter_secure_storage` with `android:allowBackup="false"` in `AndroidManifest.xml`; Guest mode explicitly skips authenticated calls until login.
+- **Transport & Build Hardening:** `network_security_config.xml` enforces HTTPS (`cleartextTrafficPermitted="false"` outside local loopback), release builds enable R8 shrinking/obfuscation (`proguard-rules.pro`), and Gradle fails fast if `android/key.properties` is absent.
 - **Least-Privilege Permissions:** `AndroidManifest.xml` excludes unused audio/microphone recording permissions.
 - **Safe Error Surfaces:** Release builds suppress raw Dart stack traces and framework assertions inside `ErrorWidget.builder`.
 - **Firebase Key Restriction:** Always restrict Android API keys in Google Cloud Console to `com.enicare.app` + release SHA fingerprints, and regenerate `firebase_options.dart` via `flutterfire configure` prior to any iOS release.

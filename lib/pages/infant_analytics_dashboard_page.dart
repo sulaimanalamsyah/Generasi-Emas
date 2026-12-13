@@ -153,6 +153,14 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
 
   /* ======================== ACTIONS: MEASUREMENT ======================== */
 
+  void _disposeAfterSheet(List<TextEditingController> controllers) {
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      for (final c in controllers) {
+        c.dispose();
+      }
+    });
+  }
+
   void _showAddMeasurementBottomSheet(String resolvedInfantId) {
     final formKey = GlobalKey<FormState>();
     final weightCtrl = TextEditingController();
@@ -377,7 +385,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
           },
         );
       },
-    );
+    ).whenComplete(() => _disposeAfterSheet([weightCtrl, lengthCtrl, headCtrl, notesCtrl]));
   }
 
   Future<void> _submitMeasurement(
@@ -728,7 +736,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
           },
         );
       },
-    );
+    ).whenComplete(() => _disposeAfterSheet([weightCtrl, lengthCtrl, headCtrl, notesCtrl]));
   }
 
   Future<void> _submitUpdateMeasurement(
@@ -1004,7 +1012,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
           },
         );
       },
-    );
+    ).whenComplete(() => _disposeAfterSheet([notesCtrl]));
   }
 
   Future<void> _submitItemNurseReview(
@@ -1173,7 +1181,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
           },
         );
       },
-    );
+    ).whenComplete(() => _disposeAfterSheet([adviceCtrl]));
   }
 
   Future<void> _submitNurseReview(
@@ -1356,7 +1364,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
           },
         );
       },
-    );
+    ).whenComplete(() => _disposeAfterSheet([adviceCtrl]));
   }
 
   Future<void> _submitUpdateNurseReview(
@@ -3051,20 +3059,15 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 4,
-              color: statusAccent,
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: statusAccent, width: 4)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           // Row 1: Header (Avatar + Nurse Details + Action Icons)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3297,10 +3300,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
             ),
           ),
         ],
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

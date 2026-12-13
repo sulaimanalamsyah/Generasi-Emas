@@ -1,4 +1,5 @@
 // ignore_for_file: deprecated_member_use, depend_on_referenced_packages
+import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
@@ -20,6 +21,11 @@ class FcmService {
 
   // Plugin Local Notifications untuk membuat channel & menampilkan notifikasi foreground
   final _localNotifications = FlutterLocalNotificationsPlugin();
+  bool _listenersAttached = false;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  StreamSubscription<String>? _tokenRefreshSub;
+  StreamSubscription<RemoteMessage>? _onMessageSub;
+  StreamSubscription<RemoteMessage>? _onMessageOpenedAppSub;
 
   Future<void> init() async {
     try {
@@ -70,13 +76,6 @@ class FcmService {
       // 2.5 Sinkronisasi penarikan token FCM offline yang tertunda jika ada
       await syncPendingTokenRevocation();
 
-      // Pasang listener konektivitas agar otomatis sinkron saat internet kembali aktif
-      Connectivity().onConnectivityChanged.listen((results) {
-        if (results.any((r) => r != ConnectivityResult.none)) {
-          syncPendingTokenRevocation();
-        }
-      });
-
       // 3. Ambil Token & Kirim ke Backend
       final fcmToken = await _firebaseMessaging.getToken();
       if (kDebugMode) {
@@ -86,12 +85,22 @@ class FcmService {
         await sendCurrentToken();
       }
 
-      FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+      if (_listenersAttached) return;
+      _listenersAttached = true;
+
+      // Pasang listener konektivitas agar otomatis sinkron saat internet kembali aktif
+      _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
+        if (results.any((r) => r != ConnectivityResult.none)) {
+          syncPendingTokenRevocation();
+        }
+      });
+
+      _tokenRefreshSub = FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
         _sendTokenToBackend(newToken);
       });
 
       // 4. Handle Foreground Notification (Saat aplikasi dibuka)
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      _onMessageSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
         // Guard: Jika pengguna saat ini tidak memiliki sesi (sudah logout), abaikan notifikasi foreground
         final token = await Prefs.getToken();
         if (token == null) {
@@ -126,7 +135,7 @@ class FcmService {
       });
 
       // 5. Handle Background Notification Click (App is running in background)
-      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      _onMessageOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
         debugPrint('🔔 Pesan Background di-klik: ${message.data}');
         final route = message.data['route'] as String?;
         _handleNavigation(route ?? Routes.notifications);
@@ -145,6 +154,18 @@ class FcmService {
     } catch (e) {
       debugPrint("⚠️ FCM Init Error: $e");
     }
+  }
+
+  Future<void> dispose() async {
+    await _connectivitySub?.cancel();
+    await _tokenRefreshSub?.cancel();
+    await _onMessageSub?.cancel();
+    await _onMessageOpenedAppSub?.cancel();
+    _connectivitySub = null;
+    _tokenRefreshSub = null;
+    _onMessageSub = null;
+    _onMessageOpenedAppSub = null;
+    _listenersAttached = false;
   }
 
   void _handleNavigation(String route) {

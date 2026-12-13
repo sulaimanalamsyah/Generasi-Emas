@@ -477,19 +477,8 @@ class ApiClient {
     }
   }
 
-  Future<void> requestPasswordReset({String? email, String? phone}) async {
-    if (email != null && email.isNotEmpty) { await _post('$base/api/auth/password/forgot', {'email': email}); return; }
-    if (phone != null && phone.isNotEmpty) { await _post('$base/api/auth/password/reset/request-otp', {'phone': normalizeIdPhone(phone)}); return; }
-    throw ApiError('Harus mengirim email ATAU phone');
-  }
   Future<void> requestPasswordResetOtpWa({required String phone}) async {
     await _post('$base/api/auth/password/reset/request-otp', {'phone': normalizeIdPhone(phone)});
-  }
-  Future<void> resetPassword({String? token, String? newPassword, String? phone, String? code}) async {
-    if ((newPassword == null) || newPassword.isEmpty) throw ApiError('newPassword wajib diisi');
-    if (token != null && token.isNotEmpty) { await _post('$base/api/auth/password/reset', {'token': token, 'new_password': newPassword}); return; }
-    if (phone != null && code != null) { await resetPasswordByOtp(phone: phone, code: code, newPassword: newPassword); return; }
-    throw ApiError('Kirim (token) ATAU (phone + code)');
   }
   Future<void> resetPasswordByOtp({required String phone, required String code, required String newPassword}) async {
     await _post('$base/api/auth/password/reset/confirm', {'phone': normalizeIdPhone(phone), 'code': code, 'new_password': newPassword});
@@ -523,8 +512,6 @@ class ApiClient {
     }
   }
 
-  Future<List<dynamic>> getModules() async => getContent('MODULE', 'MOTHER');
-  Future<List<dynamic>> getReferences() async => getContent('REFERENCE', 'MOTHER');
   Future<List<dynamic>> getContacts() async {
     final j = await _get('$base/api/public/contacts');
     return j is List ? j : [];
@@ -600,9 +587,6 @@ class ApiClient {
   Future<List<dynamic>> getBabyJournal() async {
     final j = await _get('$base/api/patient/me/journal', auth: true);
     return (j['items'] as List?) ?? [];
-  }
-  Future<void> markFormDone({required String type, String? url}) async {
-    await _post('$base/api/patient/me/pretests/complete', {'type': type, 'url': url}, auth: true);
   }
 
   Future<Map<String, dynamic>> requestLinkPartner(String motherPhone) async {
@@ -727,11 +711,6 @@ class ApiClient {
     return {};
   }
 
-  Future<String?> updateSalutation(String salutation) async {
-    final j = await _patch('$base/api/me/salutation', {'salutation': salutation}, auth: true);
-    return j is Map ? j['salutation'] as String? : null;
-  }
-
   Future<bool> updateNotificationSettings(bool enabled) async {
     final j = await _patch('$base/api/me/notification-settings', {'enabled': enabled}, auth: true);
     return j is Map ? (j['notificationsEnabled'] as bool? ?? enabled) : enabled;
@@ -804,9 +783,6 @@ class ApiClient {
   Future<Map<String, dynamic>> getPosttests() async {
     final j = await _get('$base/api/patient/me/posttests', auth: true);
     return (j as Map).cast<String, dynamic>();
-  }
-  Future<void> completePosttest({required int n, required String type, String? url, int? score}) async {
-    await _post('$base/api/patient/me/posttests/complete', {'n': n, 'type': type, if (url != null) 'url': url, if (score != null) 'score': score}, auth: true);
   }
   // Infant
   Future<Map<String, dynamic>?> getInfant() async {

@@ -325,7 +325,7 @@ class _FatherLinkPageState extends State<FatherLinkPage> {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Silakan minta Ibu untuk membuka aplikasi Generasi Emas dan menyetujui permintaan penautan akun ini.',
+            'Silakan minta Ibu untuk membuka aplikasi ENI Care dan menyetujui permintaan penautan akun ini.',
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 13,
