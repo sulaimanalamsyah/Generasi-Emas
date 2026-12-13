@@ -1,18 +1,18 @@
-# Graph Report - Generasi_Emas  (2026-12-04)
+# Graph Report - Generasi_Emas  (2026-12-05)
 
 ## Corpus Check
-- 96 files · ~103,990 words
+- 98 files · ~105,522 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 56 file(s) not represented in the graph (top: (none) 9, .xml 8, .xcconfig 8)
-- WARNING: 56 of 206 files seen (27%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 56 of 208 files seen (27%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 2091 nodes · 2839 edges · 102 communities (72 shown, 30 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 43 edges (avg confidence: 0.65)
+- 2138 nodes · 2895 edges · 101 communities (75 shown, 26 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 43 edges (avg confidence: 0.65)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1d516c5f`
+- Built from commit: `bac313a9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -47,7 +47,7 @@
 - my_application.cc
 - nurse_assign_patient_page.dart
 - in_app_viewer_page.dart
-- app_guide_page.dart
+- video_page.dart
 - home_nurse_page.dart
 - video_detail_page.dart
 - nurse_shell_4.dart
@@ -86,10 +86,10 @@
 - father_link_page.dart
 - ApiError
 - whatsapp_group_card.dart
-- _onSubmit
-- RegisterPage
+- form_slot_utils.dart
+- app_guide_page.dart
 - _CreateLogbookSheet
-- LogbookPage
+- start_page.dart
 - modules_page.dart
 - weight_formatter.dart
 - AppVersionFooter
@@ -97,8 +97,8 @@
 - logbook_options.dart
 - build
 - ../services/api_client.dart
-- date_formatter.dart
-- List
+- _HomePatientPageState
+- _markSingleRead
 - build
 - CustomPainter
 - _buildRingkasanSiKecilCard
@@ -106,8 +106,7 @@
 - BabyJournalPage
 - _EditJournalSheet
 - InfantAnalyticsDashboardPage
-- BrainstormingNursePage
-- _NurseAccompanimentSheet
+- ProfilePage
 
 ## God Nodes (most connected - your core abstractions)
 1. `Routes` - 31 edges
@@ -118,8 +117,8 @@
 6. `FlutterWindow` - 10 edges
 7. `Create` - 10 edges
 8. `WndProc` - 10 edges
-9. `build` - 9 edges
-10. `MessageHandler` - 9 edges
+9. `MessageHandler` - 9 edges
+10. `build` - 9 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Generasi Emas App` --uses--> `App Visual Assets`  [EXTRACTED]
@@ -130,17 +129,17 @@
   windows/runner/win32_window.cpp → windows/runner/win32_window.h
 - `wWinMain()` --calls--> `CreateAndAttachConsole()`  [INFERRED]
   windows/runner/main.cpp → windows/runner/utils.cpp
-- `Routes` --routes_to--> `NurseShell4`  [EXTRACTED]
-  lib/routes.dart → lib/shells/nurse_shell_4.dart
+- `OnCreate` --calls--> `RegisterPlugins()`  [INFERRED]
+  windows/runner/flutter_window.h → windows/flutter/generated_plugin_registrant.cc
 
 ## Import Cycles
 - None detected.
 
-## Communities (102 total, 30 thin omitted)
+## Communities (101 total, 26 thin omitted)
 
 ### Community 0 - "profile_page.dart"
-Cohesion: 0.06
-Nodes (30): _api, _applyProfilePayload, _buildPartnerContent, _buildPartnerInfoRow, _buildPartnerMenuTile, _cancelOutgoingRequest, _confirmUnlinkPartner, createState (+22 more)
+Cohesion: 0.07
+Nodes (28): _api, _applyProfilePayload, _buildPartnerContent, _buildPartnerInfoRow, _buildPartnerMenuTile, _cancelOutgoingRequest, _confirmUnlinkPartner, createState (+20 more)
 
 ### Community 1 - "home_patient_page.dart"
 Cohesion: 0.05
@@ -160,15 +159,15 @@ Nodes (38): _api, _asString, _babyNameOf, bgColor, build, _buildBodySlivers, _bu
 
 ### Community 5 - "notifications_page.dart"
 Cohesion: 0.06
-Nodes (32): _api, _applyNotifPayload, build, _buildEmptyState, _buildErrorCard, _buildLoadingShimmer, _buildMasterSwitchCard, _buildNotificationCard (+24 more)
+Nodes (31): _api, _applyNotifPayload, build, _buildEmptyState, _buildErrorCard, _buildLoadingShimmer, _buildMasterSwitchCard, _buildNotificationCard (+23 more)
 
 ### Community 6 - "quiz_nurse_page.dart"
 Cohesion: 0.11
-Nodes (18): _api, bgColor, build, _buildQuizCard, _canonicalKeys, color, createState, desc (+10 more)
+Nodes (18): _api, bgColor, build, _buildQuizCard, color, createState, desc, icon (+10 more)
 
 ### Community 7 - "package:material_ui/material_ui.dart"
-Cohesion: 0.10
-Nodes (17): GenerasiEmasApp, _api, createState, dispose, _email, _goHomeByRole, _loading, _obscure (+9 more)
+Cohesion: 0.13
+Nodes (13): GenerasiEmasApp, _api, createState, dispose, _email, _goHomeByRole, _loading, _obscure (+5 more)
 
 ### Community 8 - "dependencies"
 Cohesion: 0.05
@@ -203,8 +202,8 @@ Cohesion: 0.03
 Nodes (71): _api, _argsInited, build, _buildFilterChip, _buildJournalTab, _buildLogbookTab, _buildMetricTile, _buildNurseAccompanimentButton (+63 more)
 
 ### Community 16 - "brainstorming_nurse_page.dart"
-Cohesion: 0.06
-Nodes (35): _allResources, _api, author, build, _buildBody, _buildFilterChip, _buildResourceCard, category (+27 more)
+Cohesion: 0.05
+Nodes (39): _openItem, _allResources, _api, author, BrainstormingNursePage, _BrainstormingNursePageState, build, _buildBody (+31 more)
 
 ### Community 17 - "reference_detail_page.dart"
 Cohesion: 0.04
@@ -216,7 +215,7 @@ Nodes (37): build, controller, _cooldown, createState, didChangeDependencies, di
 
 ### Community 19 - "module_detail_page.dart"
 Cohesion: 0.05
-Nodes (39): args, build, _buildBadge, _buildMetadataCard, _buildQuickActionsBar, _buildReaderSection, _buildReaderView, _buildRelatedMaterialsSection (+31 more)
+Nodes (41): args, build, _buildBadge, _buildMetadataCard, _buildQuickActionsBar, _buildReaderSection, _buildReaderView, _buildRelatedMaterialsSection (+33 more)
 
 ### Community 20 - "package:flutter/material.dart"
 Cohesion: 0.18
@@ -227,8 +226,8 @@ Cohesion: 0.06
 Nodes (31): 2025, _agreeAndRegister, _atBottom, build, _ConsentHeader, ConsentReadOnlyPage, _ConsentReadOnlyPageState, ConsentRegisterPage (+23 more)
 
 ### Community 22 - "profile_mother_detail_page.dart"
-Cohesion: 0.06
-Nodes (34): _address, _age, _api, _applyProfileRes, _babyBirthDate, _babyName, _birthWeight, build (+26 more)
+Cohesion: 0.05
+Nodes (40): AppDateFormatter, dateTime, fullDate, score, shortDate, tryParseLocal, _address, _age (+32 more)
 
 ### Community 23 - "profile_infant_detail_page.dart"
 Cohesion: 0.05
@@ -240,11 +239,11 @@ Nodes (21): _activate, _ActivateField, build, controller, _cooldown, createState
 
 ### Community 25 - "guide_page.dart"
 Cohesion: 0.06
-Nodes (32): build, _buildFatherSteps, _buildMotherSteps, _buildNurseSteps, category, categoryColor, categoryTextColor, createState (+24 more)
+Nodes (35): build, _buildFatherSteps, _buildMotherSteps, _buildNurseSteps, category, categoryColor, categoryTextColor, createState (+27 more)
 
 ### Community 26 - "register_page.dart"
 Cohesion: 0.06
-Nodes (29): badgeBg, badgeFg, _buildInputDecoration, _buildLabel, _canSubmit, createState, dispose, _email (+21 more)
+Nodes (32): badgeBg, badgeFg, _buildInputDecoration, _buildLabel, _canSubmit, createState, dispose, _email (+24 more)
 
 ### Community 27 - "my_application.cc"
 Cohesion: 0.10
@@ -255,12 +254,12 @@ Cohesion: 0.09
 Nodes (23): _api, _assigningId, _assignPatient, build, _buildBody, createState, _debounce, _displayInfantRaw (+15 more)
 
 ### Community 29 - "in_app_viewer_page.dart"
-Cohesion: 0.07
-Nodes (23): build, _c, _chewie, createState, dispose, _err, _errorMessage, InAppViewerPage (+15 more)
+Cohesion: 0.06
+Nodes (27): build, _c, _chewie, createState, dispose, _err, _errorMessage, InAppViewerPage (+19 more)
 
-### Community 30 - "app_guide_page.dart"
-Cohesion: 0.05
-Nodes (39): _api, build, createState, _error, _filterChip, format, _formatOf, _GuideItemCard (+31 more)
+### Community 30 - "video_page.dart"
+Cohesion: 0.10
+Nodes (20): _allModules, _api, BrainstormingPage, build, _buildBody, createState, dispose, _errorMessage (+12 more)
 
 ### Community 31 - "home_nurse_page.dart"
 Cohesion: 0.05
@@ -268,7 +267,7 @@ Nodes (28): build, build, build, _api, _bootstrap, build, createState, _displayN
 
 ### Community 32 - "video_detail_page.dart"
 Cohesion: 0.06
-Nodes (31): args, build, _controller, _copyLink, createState, _currentDescription, _currentItemId, _currentModuleTitle (+23 more)
+Nodes (33): args, build, _controller, _copyLink, createState, _currentDescription, _currentItemId, _currentModuleTitle (+25 more)
 
 ### Community 33 - "nurse_shell_4.dart"
 Cohesion: 0.14
@@ -283,20 +282,20 @@ Cohesion: 0.10
 Nodes (19): 10. Security, 11. How to Contribute?, 12. What's Next?, 13. License, 14. Acknowledgements, 15. Author, 2. Table of Contents, 3. About (+11 more)
 
 ### Community 36 - "StatelessWidget"
-Cohesion: 0.08
-Nodes (24): _FilterBar, _MonthCalendar, _StreakBanner, _NicuActivityCard, _RoleOverviewCard, _RoleTab, _Shortcut, _DayCard (+16 more)
+Cohesion: 0.09
+Nodes (21): _FilterBar, _MonthCalendar, _StreakBanner, _Shortcut, _DayCard, _DayMatrixGrid, _LogbookProgressCard, _StatusFilterBar (+13 more)
 
 ### Community 37 - "pretest_page.dart"
-Cohesion: 0.09
-Nodes (22): _api, _applyScoreItems, _bootstrap, build, _card, createState, initState, isFather (+14 more)
+Cohesion: 0.08
+Nodes (23): _api, _applyScoreItems, _bootstrap, build, _card, _completedSlotsCount, createState, _handleOpenForm (+15 more)
 
 ### Community 38 - "posttest_page.dart"
-Cohesion: 0.12
-Nodes (16): _api, createState, _getAverageScoreData, _handleOpenForm, initState, isFather, _items, _kPosttestCacheKey (+8 more)
+Cohesion: 0.11
+Nodes (17): _api, _baseline, _buildStandaloneCard, createState, _getAverageScoreData, _handleOpenForm, initState, isFather (+9 more)
 
 ### Community 39 - "MaterialPageRoute"
-Cohesion: 0.25
-Nodes (7): _setupCustomWidgetCallbacks, _openForm, _handleOpenForm, _setupCustomWidgetCallbacks, _setupCustomWidgetCallbacks, _setupCustomWidgetCallbacks, _openGroup
+Cohesion: 0.29
+Nodes (6): _setupCustomWidgetCallbacks, _openForm, _setupCustomWidgetCallbacks, _setupCustomWidgetCallbacks, _setupCustomWidgetCallbacks, _openGroup
 
 ### Community 40 - "contact_researchers_page.dart"
 Cohesion: 0.09
@@ -304,7 +303,7 @@ Nodes (19): _api, build, _call, ContactResearchersPage, _ContactResearchersPageS
 
 ### Community 41 - "State"
 Cohesion: 0.13
-Nodes (20): ActivatePage, _ActivatePageState, AppGuidePage, _AppGuidePageState, HomePatientPage, _HomePatientPageState, LoginPage, _LoginPageState (+12 more)
+Nodes (20): ActivatePage, _ActivatePageState, AppGuidePage, _AppGuidePageState, FatherLinkPage, _FatherLinkPageState, LogbookPage, _LogbookPageState (+12 more)
 
 ### Community 42 - "patient_shell.dart"
 Cohesion: 0.08
@@ -312,7 +311,7 @@ Nodes (19): activeIcon, build, _buildTab, createState, didChangeDependencies, go
 
 ### Community 43 - "quiz_page.dart"
 Cohesion: 0.11
-Nodes (15): _api, _averageScore, build, createState, _handleOpenForm, initState, _isFather, _kScoresCacheKey (+7 more)
+Nodes (13): _api, _averageScore, build, createState, _handleOpenForm, initState, _isFather, _kScoresCacheKey (+5 more)
 
 ### Community 44 - "main.dart"
 Cohesion: 0.15
@@ -347,11 +346,11 @@ Cohesion: 0.20
 Nodes (3): build, navigatorKey, scaffoldMessengerKey
 
 ### Community 52 - "growth_chart.dart"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (19): activeMetric, birthWeightGrams, build, _buildLegendPill, _buildMetricTab, _buildPointDetailCard, createState, gestationalWeeks (+11 more)
 
 ### Community 53 - "loading_overlay.dart"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (10): build, createState, dispose, _index, initState, LoadingOverlay, _LoadingOverlayState, message (+2 more)
 
 ### Community 54 - "wWinMain"
@@ -388,11 +387,23 @@ Nodes (10): build, createState, dispose, ForgotPasswordPage, _ForgotPasswordPage
 
 ### Community 68 - "father_link_page.dart"
 Cohesion: 0.11
-Nodes (18): _api, build, _buildInputCard, _buildPendingCard, _cancelRequest, _checkInitialStatus, createState, dispose (+10 more)
+Nodes (16): _api, build, _buildInputCard, _buildPendingCard, _cancelRequest, _checkInitialStatus, createState, dispose (+8 more)
 
 ### Community 70 - "whatsapp_group_card.dart"
 Cohesion: 0.11
 Nodes (14): bubbleColor, build, cached, description, fetchWhatsAppGroupWithFallback, glyphColor, _kWaGroupCacheKey, paint (+6 more)
+
+### Community 71 - "form_slot_utils.dart"
+Cohesion: 0.05
+Nodes (37): compareNaturalKey, coUrl, extractNurseQuizSlots, extractPatientQuizSlots, extractPosttestSlots, extractPretestSlots, fetchFormConfigWithCache, FormConfigSnapshot (+29 more)
+
+### Community 72 - "app_guide_page.dart"
+Cohesion: 0.10
+Nodes (17): _api, build, createState, _error, _filterChip, format, _formatOf, _GuideItemCard (+9 more)
+
+### Community 74 - "start_page.dart"
+Cohesion: 0.22
+Nodes (6): createState, _enterGuestMode, initState, _lastBackPress, StartPage, _StartPageState
 
 ### Community 76 - "modules_page.dart"
 Cohesion: 0.09
@@ -402,49 +413,49 @@ Nodes (20): _allReferences, _api, build, _buildBody, createState, dispose, _erro
 Cohesion: 0.40
 Nodes (4): formatGrams, formatKgToGrams, parseGramsInputToKg, WeightFormatter
 
+### Community 86 - "weight_formatter_test.dart"
+Cohesion: 0.13
+Nodes (3): main, main, main
+
 ### Community 87 - "logbook_options.dart"
 Cohesion: 0.11
 Nodes (16): acts, cached, fetchLogbookOptionsWithFallback, hasNurseAccompaniment, isLogbookMotherFilled, kDefaultMotherLogbookOptions, kDefaultNurseLogbookOptions, _kLogbookOptionsCacheKey (+8 more)
 
 ### Community 89 - "build"
-Cohesion: 0.25
+Cohesion: 0.23
 Nodes (5): build, _buildGuestProfile, build, build, showGuestGateDialog
 
 ### Community 90 - "../services/api_client.dart"
-Cohesion: 0.22
-Nodes (7): build, createState, _initApp, initState, _isVersionOlder, SplashPage, _SplashPageState
+Cohesion: 0.13
+Nodes (11): activeMaternalGuideSlot, cached, fetchMaternalGuideWithFallback, kDefaultMaternalGuideSlots, mins, wibNow, build, createState (+3 more)
 
-### Community 91 - "date_formatter.dart"
-Cohesion: 0.25
-Nodes (6): AppDateFormatter, dateTime, fullDate, score, shortDate, tryParseLocal
-
-### Community 92 - "List"
-Cohesion: 0.25
-Nodes (6): activeMaternalGuideSlot, cached, fetchMaternalGuideWithFallback, kDefaultMaternalGuideSlots, mins, wibNow
+### Community 91 - "_HomePatientPageState"
+Cohesion: 0.40
+Nodes (4): HomePatientPage, _HomePatientPageState, NurseAggPage, _NurseAggPageState
 
 ### Community 93 - "build"
-Cohesion: 0.29
+Cohesion: 0.33
 Nodes (3): _buildNoInfantBanner, _buildNoStart, build
 
 ## Knowledge Gaps
-- **1441 isolated node(s):** `LogbookOptionsConfig`, `kDefaultMotherLogbookOptions`, `kDefaultNurseLogbookOptions`, `motherOptions`, `nurseOptions` (+1436 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1654 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **1485 isolated node(s):** `FormSlotItem`, `PosttestSlotsBundle`, `FormConfigSnapshot`, `key`, `prefix` (+1480 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1697 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Generasi Emas App` connect `Generasi Emas App` to `dependencies`, `manifest.json`?**
-  _High betweenness centrality (0.065) - this node is a cross-community bridge._
-- **What connects `LogbookOptionsConfig`, `kDefaultMotherLogbookOptions`, `kDefaultNurseLogbookOptions` to the rest of the system?**
-  _1441 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `Routes` connect `package:material_ui/material_ui.dart` to `profile_page.dart`, `nurse_agg_page.dart`, `notifications_page.dart`, `quiz_nurse_page.dart`, `logbook_page.dart`, `routes.dart`, `baby_journal_page.dart`, `patient_detail_page.dart`, `brainstorming_nurse_page.dart`, `reset_password_page.dart`, `consent_pages.dart`, `profile_mother_detail_page.dart`, `profile_infant_detail_page.dart`, `activate_page.dart`, `register_page.dart`, `nurse_shell_4.dart`, `pretest_page.dart`, `posttest_page.dart`, `contact_researchers_page.dart`, `patient_shell.dart`, `quiz_page.dart`, `privacy_policy_page.dart`, `modules_page.dart`, `forgot_password_page.dart`, `father_link_page.dart`, `start_page.dart`, `modules_page.dart`, `../services/api_client.dart`?**
+  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+- **What connects `FormSlotItem`, `PosttestSlotsBundle`, `FormConfigSnapshot` to the rest of the system?**
+  _1485 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `profile_page.dart` be split into smaller, more focused modules?**
-  _Cohesion score 0.06451612903225806 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06666666666666667 - nodes in this community are weakly interconnected._
 - **Why does `Firebase Integration` connect `Generasi Emas App` to `fcm_service.dart`, `main.dart`?**
-  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `home_patient_page.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.05128205128205128 - nodes in this community are weakly interconnected._
-- **Why does `Routes` connect `package:material_ui/material_ui.dart` to `profile_page.dart`, `nurse_agg_page.dart`, `notifications_page.dart`, `quiz_nurse_page.dart`, `logbook_page.dart`, `routes.dart`, `baby_journal_page.dart`, `patient_detail_page.dart`, `brainstorming_nurse_page.dart`, `reset_password_page.dart`, `consent_pages.dart`, `profile_mother_detail_page.dart`, `profile_infant_detail_page.dart`, `activate_page.dart`, `register_page.dart`, `nurse_shell_4.dart`, `pretest_page.dart`, `posttest_page.dart`, `contact_researchers_page.dart`, `patient_shell.dart`, `quiz_page.dart`, `privacy_policy_page.dart`, `modules_page.dart`, `forgot_password_page.dart`, `father_link_page.dart`, `modules_page.dart`, `../services/api_client.dart`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+- **Why does `Generasi Emas App` connect `Generasi Emas App` to `dependencies`, `manifest.json`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `api_client.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.01818181818181818 - nodes in this community are weakly interconnected._

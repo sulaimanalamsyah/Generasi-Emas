@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../core/storage.dart';
 import '../routes.dart';
+import '../services/api_client.dart';
 
 /// Shared high-contrast light system bar overlay style (dark status & nav bar icons on light surfaces).
 const SystemUiOverlayStyle kLightSystemUiOverlayStyle = SystemUiOverlayStyle(
@@ -668,6 +669,7 @@ Future<T?> showEnicareOptionSheet<T>(
   final chosen = await showModalBottomSheet<EnicarePickerOption<T>>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) {
       final maxListHeight = MediaQuery.sizeOf(ctx).height * 0.55;
@@ -930,6 +932,7 @@ Future<DateTime?> showEnicareDatePicker({
   required DateTime firstDate,
   required DateTime lastDate,
   String? helpText,
+  bool highlightActiveRange = false,
 }) {
   return showDatePicker(
     context: context,
@@ -940,6 +943,33 @@ Future<DateTime?> showEnicareDatePicker({
     cancelText: 'Batal',
     confirmText: 'Pilih',
     locale: const Locale('id', 'ID'),
+    builder: highlightActiveRange
+        ? (ctx, child) {
+            final baseTheme = Theme.of(ctx);
+            return Theme(
+              data: baseTheme.copyWith(
+                datePickerTheme: baseTheme.datePickerTheme.copyWith(
+                  dayBackgroundColor: WidgetStateProperty.resolveWith((s) {
+                    if (s.contains(WidgetState.selected)) return const Color(0xFF10B981);
+                    if (!s.contains(WidgetState.disabled)) return const Color(0xFFECFDF5);
+                    return null;
+                  }),
+                  dayForegroundColor: WidgetStateProperty.resolveWith((s) {
+                    if (s.contains(WidgetState.selected)) return Colors.white;
+                    if (s.contains(WidgetState.disabled)) return const Color(0xFFCBD5E1);
+                    return const Color(0xFF065F46);
+                  }),
+                  dayStyle: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          }
+        : null,
   );
 }
 
@@ -1149,6 +1179,287 @@ class EnicareReaderSectionFrame extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Opens a unified ENICare modal bottom sheet to change password while logged in.
+Future<void> showChangePasswordSheet(BuildContext context) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const _ChangePasswordSheet(),
+  );
+}
+
+class _ChangePasswordSheet extends StatefulWidget {
+  const _ChangePasswordSheet();
+
+  @override
+  State<_ChangePasswordSheet> createState() => _ChangePasswordSheetState();
+}
+
+class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
+  final _api = ApiClient();
+  final _currentCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _obscureCurrent = true;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  bool _submitting = false;
+  String? _errorText;
+  String _newPasswordText = '';
+
+  @override
+  void dispose() {
+    _currentCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _validateNewPassword(String pw) {
+    if (pw.isEmpty) return 'Kata sandi baru wajib diisi.';
+    if (pw.length < 8) return 'Minimal 8 karakter.';
+    if (!RegExp(r'[A-Z]').hasMatch(pw)) return 'Wajib ada huruf besar (A-Z).';
+    if (!RegExp(r'[a-z]').hasMatch(pw)) return 'Wajib ada huruf kecil (a-z).';
+    if (!RegExp(r'[0-9]').hasMatch(pw)) return 'Wajib ada angka (0-9).';
+    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(pw)) return 'Wajib ada simbol (mis. !@#\$%_).';
+    return null;
+  }
+
+  Future<void> _submit() async {
+    final currentPw = _currentCtrl.text;
+    final newPw = _newCtrl.text;
+    final confirmPw = _confirmCtrl.text;
+
+    if (currentPw.isEmpty) {
+      setState(() => _errorText = 'Kata sandi saat ini wajib diisi.');
+      return;
+    }
+    final pwErr = _validateNewPassword(newPw);
+    if (pwErr != null) {
+      setState(() => _errorText = pwErr);
+      return;
+    }
+    if (newPw == currentPw) {
+      setState(() => _errorText = 'Kata sandi baru harus berbeda dari kata sandi saat ini.');
+      return;
+    }
+    if (newPw != confirmPw) {
+      setState(() => _errorText = 'Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+
+    try {
+      await _api.changePassword(currentPassword: currentPw, newPassword: newPw);
+      if (!mounted) return;
+      Navigator.pop(context);
+      showAppSnackBar(
+        context,
+        message: 'Kata sandi berhasil diperbarui.',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = e is ApiError ? e.message : 'Gagal mengubah kata sandi.';
+      });
+    }
+  }
+
+  InputDecoration _pwDec(String label, bool obscure, VoidCallback onToggle) {
+    return InputDecoration(
+      labelText: label,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.5),
+      ),
+      suffixIcon: IconButton(
+        onPressed: onToggle,
+        tooltip: obscure ? 'Tampilkan' : 'Sembunyikan',
+        icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+      ),
+    );
+  }
+
+  Widget _pwRuleChip(bool met, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          met ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+          size: 14,
+          color: met ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 11.5,
+            fontWeight: met ? FontWeight.w600 : FontWeight.w400,
+            color: met ? const Color(0xFF065F46) : const Color(0xFF64748B),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLen = _newPasswordText.length >= 8;
+    final hasUpper = RegExp(r'[A-Z]').hasMatch(_newPasswordText);
+    final hasLower = RegExp(r'[a-z]').hasMatch(_newPasswordText);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(_newPasswordText);
+    final hasSymbol = RegExp(r'[^A-Za-z0-9]').hasMatch(_newPasswordText);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: sheetBottomPadding(context, horizontal: 20, top: 14, extra: 20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Ubah Kata Sandi',
+                      style: TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _submitting ? null : () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                    tooltip: 'Tutup',
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  ),
+                ],
+              ),
+              const Text(
+                'Perbarui kata sandi akun Anda tanpa keluar dari aplikasi.',
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _currentCtrl,
+                obscureText: _obscureCurrent,
+                enabled: !_submitting,
+                decoration: _pwDec('Kata Sandi Saat Ini', _obscureCurrent, () {
+                  setState(() => _obscureCurrent = !_obscureCurrent);
+                }),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _newCtrl,
+                obscureText: _obscureNew,
+                enabled: !_submitting,
+                onChanged: (v) => setState(() => _newPasswordText = v),
+                decoration: _pwDec('Kata Sandi Baru (min. 8 karakter)', _obscureNew, () {
+                  setState(() => _obscureNew = !_obscureNew);
+                }),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  _pwRuleChip(hasLen, 'Min. 8 karakter'),
+                  _pwRuleChip(hasUpper, 'Huruf besar (A-Z)'),
+                  _pwRuleChip(hasLower, 'Huruf kecil (a-z)'),
+                  _pwRuleChip(hasDigit, 'Angka (0-9)'),
+                  _pwRuleChip(hasSymbol, 'Simbol (!@#_)'),
+                ],
+              ),
+              const SizedBox(height: 12),
+            TextField(
+              controller: _confirmCtrl,
+              obscureText: _obscureConfirm,
+              enabled: !_submitting,
+              onSubmitted: (_) => _submitting ? null : _submit(),
+              decoration: _pwDec('Konfirmasi Kata Sandi Baru', _obscureConfirm, () {
+                setState(() => _obscureConfirm = !_obscureConfirm);
+              }),
+            ),
+            if (_errorText != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECACA)),
+                ),
+                child: Text(
+                  _errorText!,
+                  style: const TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: Color(0xFFDC2626)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Simpan Kata Sandi Baru',
+                        style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      ),
     );
   }
 }

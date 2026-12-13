@@ -510,8 +510,8 @@ class _ProfilePageState extends State<ProfilePage> {
                           _MenuTile(
                             icon: Icons.lock_reset_rounded,
                             title: 'Ubah Kata Sandi',
-                            subtitle: 'Atur ulang kata sandi melalui OTP WhatsApp',
-                            onTap: () => Navigator.pushNamed(context, Routes.forgot),
+                            subtitle: 'Perbarui kata sandi akun Anda',
+                            onTap: () => showChangePasswordSheet(context),
                           ),
                           _MenuTile(
                             icon: Icons.support_agent_rounded,
@@ -603,6 +603,7 @@ class _ProfilePageState extends State<ProfilePage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         return Container(

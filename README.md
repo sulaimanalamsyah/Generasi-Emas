@@ -83,11 +83,11 @@ flowchart LR
   UI["Flutter UI Layer (lib/pages & lib/shells)"] -->|"Service Calls"| API["ApiClient (lib/services/api_client.dart)"]
   UI -->|"Local Cache & Auth"| Store["Storage + Prefs (lib/core/storage.dart)"]
   UI -->|"Local Daily Alarms"| LocalNotif["FcmService (lib/services/fcm_service.dart)"]
-  API -->|"HTTPS + Bearer JWT"| Backend["generasi_emas_api (Express 5 on Vercel sin1)"]
+  API -->|"HTTPS + Bearer JWT"| Backend["generasi_emas_api (Express 5 on Vercel)"]
   Backend --> DB["Supabase PostgreSQL 17 (RLS Protected)"]
   Backend --> Sheets["Google Sheets Score Sync"]
-  Backend --> FCM["Firebase Cloud Messaging"]
-  FCM -->|"Push Payload"| LocalNotif
+  Backend -->|"Optional Push"| FCM["Firebase Cloud Messaging (Flag-Controlled)"]
+  Backend -->|"Sync Schedules"| LocalNotif
 ```
 
 ---

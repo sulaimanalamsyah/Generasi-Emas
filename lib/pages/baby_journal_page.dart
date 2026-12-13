@@ -295,6 +295,7 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
     final result = await showModalBottomSheet<_JournalFormResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _AddJournalSheet(
         initialDate: initialDate,
@@ -340,6 +341,7 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final now = DateTime.now().toLocal();
@@ -569,6 +571,7 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
     final result = await showModalBottomSheet<_JournalFormResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _EditJournalSheet(
         initialDate: date,

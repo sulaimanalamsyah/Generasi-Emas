@@ -72,21 +72,27 @@ class GenerasiEmasApp extends StatelessWidget {
             fontSize: 14,
           ),
           todayBorder: const BorderSide(color: Color(0xFF10B981), width: 1.5),
-          todayForegroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? Colors.white : const Color(0xFF059669),
-          ),
+          todayForegroundColor: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.selected)) return Colors.white;
+            if (s.contains(WidgetState.disabled)) return const Color(0xFF94A3B8);
+            return const Color(0xFF059669);
+          }),
           dayBackgroundColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? const Color(0xFF10B981) : null,
           ),
-          dayForegroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? Colors.white : const Color(0xFF0F172A),
-          ),
+          dayForegroundColor: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.selected)) return Colors.white;
+            if (s.contains(WidgetState.disabled)) return const Color(0xFFCBD5E1);
+            return const Color(0xFF0F172A);
+          }),
           yearBackgroundColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? const Color(0xFF10B981) : null,
           ),
-          yearForegroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? Colors.white : const Color(0xFF0F172A),
-          ),
+          yearForegroundColor: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.selected)) return Colors.white;
+            if (s.contains(WidgetState.disabled)) return const Color(0xFFCBD5E1);
+            return const Color(0xFF0F172A);
+          }),
           dividerColor: const Color(0xFFE2E8F0),
           cancelButtonStyle: TextButton.styleFrom(
             foregroundColor: const Color(0xFF64748B),

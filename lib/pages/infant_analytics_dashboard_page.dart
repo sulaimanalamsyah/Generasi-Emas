@@ -164,6 +164,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -518,6 +519,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -799,6 +801,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1060,6 +1063,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1237,6 +1241,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -2284,6 +2289,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         return StatefulBuilder(
@@ -2832,6 +2838,7 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         return StatefulBuilder(

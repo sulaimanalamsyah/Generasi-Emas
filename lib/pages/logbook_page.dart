@@ -169,6 +169,9 @@ class _LogbookPageState extends State<LogbookPage> {
 
   Color _statusColor(int dayIndex, DateTime dayDate) {
     final entry = _entriesByDayIndex[dayIndex];
+    if (hasNurseAccompaniment(entry)) {
+      return const Color(0xFF0284C7); // Blue (Nurse Accompaniment present)
+    }
     if (isLogbookMotherFilled(entry)) {
       return const Color(0xFF10B981); // Emerald Green (Completed)
     }
@@ -185,7 +188,11 @@ class _LogbookPageState extends State<LogbookPage> {
 
   String _statusText(int dayIndex, DateTime dayDate) {
     final entry = _entriesByDayIndex[dayIndex];
-    if (isLogbookMotherFilled(entry)) return 'Sudah diisi';
+    final motherFilled = isLogbookMotherFilled(entry);
+    if (hasNurseAccompaniment(entry)) {
+      return motherFilled ? 'Diisi + Pendampingan' : 'Pendampingan Perawat';
+    }
+    if (motherFilled) return 'Sudah diisi';
     if (_isToday(dayDate)) return 'Hari Ini';
     final today = _localDateOnly(DateTime.now());
     final checkDate = _localDateOnly(dayDate);
@@ -238,8 +245,13 @@ class _LogbookPageState extends State<LogbookPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+        ),
+        child: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -477,6 +489,7 @@ class _LogbookPageState extends State<LogbookPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -568,6 +581,7 @@ class _LogbookPageState extends State<LogbookPage> {
     showModalBottomSheet<_CreateResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _CreateLogbookSheet(
         initialDay: initialDay,
@@ -1197,6 +1211,21 @@ class _DayMatrixGrid extends StatelessWidget {
     final today = DateTime(now.year, now.month, now.day);
     final fontFactor = MediaQuery.textScalerOf(context).scale(12) / 12.0;
 
+    String? periodBannerText;
+    if (days.isNotEmpty) {
+      final startDay = DateTime(days.first.year, days.first.month, days.first.day);
+      final endDay = DateTime(days.last.year, days.last.month, days.last.day);
+      final startFmt = DateFormat('d MMM', 'id_ID').format(startDay);
+      final endFmt = DateFormat('d MMM yyyy', 'id_ID').format(endDay);
+      final dayDiff = today.difference(startDay).inDays + 1;
+      final progressCue = dayDiff < 1
+          ? 'Mulai ${DateFormat('d MMM yyyy', 'id_ID').format(startDay)}'
+          : dayDiff > days.length
+              ? 'Program 14 Hari Selesai'
+              : 'Hari ke-$dayDiff dari 14';
+      periodBannerText = 'Periode 14 Hari: $startFmt – $endFmt • $progressCue';
+    }
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: const BoxDecoration(
@@ -1239,6 +1268,39 @@ class _DayMatrixGrid extends StatelessWidget {
               ),
             ],
           ),
+          if (periodBannerText != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(Icons.date_range_rounded, size: 15, color: Color(0xFF059669)),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      periodBannerText,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF065F46),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
@@ -1248,7 +1310,7 @@ class _DayMatrixGrid extends StatelessWidget {
               crossAxisCount: fontFactor > 1.55 ? 5 : 7,
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: fontFactor > 1.25 ? 0.85 : 1.0,
+              childAspectRatio: fontFactor > 1.25 ? 0.85 : 0.86,
             ),
             itemBuilder: (context, idx) {
               final dayIndex = idx + 1;
@@ -1266,7 +1328,14 @@ class _DayMatrixGrid extends StatelessWidget {
               Color textColor;
               Border? border;
 
-              if (isFilled) {
+              if (hasNurse && isFilled) {
+                bgColor = const Color(0xFF0284C7); // Blue (Mother + Nurse Accompaniment)
+                textColor = Colors.white;
+              } else if (hasNurse) {
+                bgColor = const Color(0xFFE0F2FE); // Soft Blue (Nurse Accompaniment only)
+                textColor = const Color(0xFF0369A1);
+                border = Border.all(color: const Color(0xFF0284C7), width: 1.5);
+              } else if (isFilled) {
                 bgColor = const Color(0xFF10B981); // Green (Completed)
                 textColor = Colors.white;
               } else if (isToday) {
@@ -1302,10 +1371,30 @@ class _DayMatrixGrid extends StatelessWidget {
                           color: textColor,
                         ),
                       ),
-                      if (isFilled)
-                        const Icon(Icons.check_rounded, size: 10, color: Colors.white)
+                      if (fontFactor <= 1.25)
+                        Text(
+                          '${dayDate.day}/${dayDate.month}',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: textColor.withValues(alpha: 0.85),
+                            height: 1.05,
+                          ),
+                        ),
+                      if (hasNurse && isFilled)
+                        const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check_rounded, size: 10, color: Colors.white),
+                            SizedBox(width: 2),
+                            Icon(Icons.medical_services_rounded, size: 10, color: Colors.white),
+                          ],
+                        )
                       else if (hasNurse)
                         const Icon(Icons.medical_services_rounded, size: 10, color: Color(0xFF0284C7))
+                      else if (isFilled)
+                        const Icon(Icons.check_rounded, size: 10, color: Colors.white)
                       else if (isToday)
                         const Text('•', style: TextStyle(color: Color(0xFFF59E0B), fontSize: 10, height: 0.8))
                       else
@@ -1316,8 +1405,43 @@ class _DayMatrixGrid extends StatelessWidget {
               );
             },
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            children: [
+              _matrixLegendItem(const Color(0xFF10B981), 'Diisi Ibu'),
+              _matrixLegendItem(const Color(0xFFF59E0B), 'Hari Ini'),
+              _matrixLegendItem(const Color(0xFF0284C7), 'Ada Pendampingan Perawat'),
+              _matrixLegendItem(const Color(0xFFEF4444), 'Terlewat'),
+              _matrixLegendItem(const Color(0xFF94A3B8), 'Mendatang'),
+            ],
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _matrixLegendItem(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 10.5,
+            color: Color(0xFF64748B),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1639,12 +1763,15 @@ class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Future<void> _pickDate() async {
+    final pickerStart = DateFormat('d MMM', 'id_ID').format(widget.startDate);
+    final pickerEnd = DateFormat('d MMM yyyy', 'id_ID').format(widget.endDate);
     final picked = await showEnicareDatePicker(
       context: context,
       initialDate: _selected,
       firstDate: widget.startDate,
       lastDate: widget.endDate,
-      helpText: 'Pilih tanggal dalam 14 hari program',
+      helpText: 'Program 14 Hari ($pickerStart – $pickerEnd)',
+      highlightActiveRange: true,
     );
     if (picked == null) return;
     if (!mounted) return;
@@ -1735,12 +1862,16 @@ class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
     );
     final isLargeText = MediaQuery.textScalerOf(context).scale(14) > 18;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
       ),
-      child: SingleChildScrollView(
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SingleChildScrollView(
         padding: sheetBottomPadding(context, top: 12, extra: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1778,6 +1909,16 @@ class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
                   const SizedBox(width: 10),
                   pickDateButton,
                 ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Rentang program 14 hari: ${DateFormat('d MMM', 'id_ID').format(widget.startDate)} – ${DateFormat('d MMM yyyy', 'id_ID').format(widget.endDate)}',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11.5,
+                  color: Color(0xFF059669),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -1890,6 +2031,7 @@ class _CreateLogbookSheetState extends State<_CreateLogbookSheet> {
             ],
           ),
         ),
-      );
+      ),
+    );
   }
 }

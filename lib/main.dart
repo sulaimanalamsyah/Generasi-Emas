@@ -20,7 +20,9 @@ void main() async {
   SystemChrome.setSystemUIOverlayStyle(kLightSystemUiOverlayStyle);
   await initializeDateFormatting('id_ID', null);
 
-  debugPrint("✅ Environment active: ${AppEnv.environment} (API: ${AppEnv.apiBaseUrl})");
+  if (kDebugMode) {
+    debugPrint("✅ Environment active: ${AppEnv.environment} (API: ${AppEnv.apiBaseUrl})");
+  }
 
   // 1. Setup Error Boundary (hide raw exception strings in release builds)
   ErrorWidget.builder = (FlutterErrorDetails details) {
@@ -71,14 +73,18 @@ void main() async {
     );
   };
 
-  // 2. Init Firebase with platform options
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  // 2. Init Firebase hanya jika AppEnv.enableFcm aktif
+  if (AppEnv.enableFcm) {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  }
 
-  // 3. Only initialize FCM on mobile platforms
+  // 3. Init local notifications (dan FCM jika AppEnv.enableFcm aktif)
   if (!kIsWeb) {
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    if (AppEnv.enableFcm) {
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    }
     await FcmService().init();
   }
 

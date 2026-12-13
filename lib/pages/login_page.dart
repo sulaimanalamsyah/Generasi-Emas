@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../services/api_client.dart';
 import '../services/fcm_service.dart';
+import '../core/constants.dart';
 import '../core/storage.dart';
 import '../routes.dart';
 import '../widgets/common.dart';
@@ -131,7 +132,9 @@ class _LoginPageState extends State<LoginPage> {
       }
 
       await Prefs.setDisplayName(display);
-      FcmService().sendCurrentToken();
+      if (AppEnv.enableFcm) {
+        FcmService().sendCurrentToken();
+      }
 
       if (!mounted) return;
       setState(() => _loading = false);

@@ -389,6 +389,7 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         bool isResponding = false;

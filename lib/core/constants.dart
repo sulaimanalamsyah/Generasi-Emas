@@ -30,6 +30,9 @@ class AppEnv {
 
   /// Request timeout in seconds
   static const apiTimeoutSeconds = int.fromEnvironment('API_TIMEOUT_SECONDS', defaultValue: 10);
+
+  /// Feature flag to enable/disable Firebase Cloud Messaging calls without removing FCM code
+  static const enableFcm = bool.fromEnvironment('ENABLE_FCM', defaultValue: true);
 }
 
 /// Backward compatibility alias for existing network callers

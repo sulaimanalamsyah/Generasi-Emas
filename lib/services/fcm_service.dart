@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'api_client.dart';
+import '../core/constants.dart';
 import '../core/storage.dart';
 import '../app.dart';
 import '../routes.dart';
@@ -14,7 +15,7 @@ class FcmService {
   factory FcmService() => _instance;
   FcmService._internal();
 
-  final _firebaseMessaging = FirebaseMessaging.instance;
+  FirebaseMessaging get _firebaseMessaging => FirebaseMessaging.instance;
   final _api = ApiClient();
 
   // Plugin Local Notifications untuk membuat channel & menampilkan notifikasi foreground
@@ -23,11 +24,13 @@ class FcmService {
   Future<void> init() async {
     try {
       // 1. Request Permission
-      await _firebaseMessaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      if (AppEnv.enableFcm) {
+        await _firebaseMessaging.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      }
 
       // 2. Setup Notification Channel (Wajib untuk Android)
       const AndroidNotificationChannel channel = AndroidNotificationChannel(
@@ -55,10 +58,14 @@ class FcmService {
       );
 
       // Buat channel di Android
-      await _localNotifications
+      final androidPlugin = _localNotifications
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(channel);
+              AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.createNotificationChannel(channel);
+      if (!AppEnv.enableFcm) {
+        await androidPlugin?.requestNotificationsPermission();
+        return;
+      }
 
       // 2.5 Sinkronisasi penarikan token FCM offline yang tertunda jika ada
       await syncPendingTokenRevocation();
@@ -72,7 +79,9 @@ class FcmService {
 
       // 3. Ambil Token & Kirim ke Backend
       final fcmToken = await _firebaseMessaging.getToken();
-      debugPrint("🔥 FCM Token: $fcmToken");
+      if (kDebugMode) {
+        debugPrint("🔥 FCM Token: $fcmToken");
+      }
       if (fcmToken != null) {
         await sendCurrentToken();
       }
@@ -148,6 +157,7 @@ class FcmService {
   }
 
   Future<void> sendCurrentToken() async {
+    if (!AppEnv.enableFcm) return;
     try {
       final token = await _firebaseMessaging.getToken();
       if (token != null) {
@@ -159,6 +169,7 @@ class FcmService {
   }
 
   Future<void> _sendTokenToBackend(String token) async {
+    if (!AppEnv.enableFcm) return;
     try {
       await _api.updateFcmToken(token);
       debugPrint("✅ FCM Token terkirim ke backend");
@@ -169,6 +180,13 @@ class FcmService {
 
   // Aktifkan Notifikasi (Ambil token & Kirim ke Backend)
   Future<void> enableNotifications() async {
+    if (!AppEnv.enableFcm) {
+      await _localNotifications
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+      return;
+    }
     try {
       await _firebaseMessaging.requestPermission(
         alert: true,
@@ -189,6 +207,7 @@ class FcmService {
 
   // Matikan Notifikasi (Kirim null ke Backend)
   Future<void> disableNotifications() async {
+    if (!AppEnv.enableFcm) return;
     try {
       await _api.updateFcmToken(null);
       debugPrint("✅ Notifikasi Dinonaktifkan (Token Removed)");
@@ -267,6 +286,7 @@ class FcmService {
 
   /// Sinkronisasi pencabutan token FCM yang tertunda akibat logout dalam kondisi offline
   Future<void> syncPendingTokenRevocation() async {
+    if (!AppEnv.enableFcm) return;
     try {
       final pendingToken = await Prefs.getPendingFcmRevocation();
       if (pendingToken != null && pendingToken.trim().isNotEmpty) {

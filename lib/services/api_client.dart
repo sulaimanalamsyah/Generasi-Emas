@@ -278,12 +278,14 @@ class ApiClient {
     _isEvictingSession = true;
     try {
       String? currentToken;
-      try {
-        currentToken = await FirebaseMessaging.instance.getToken();
-      } catch (_) {}
-      try {
-        await FirebaseMessaging.instance.deleteToken();
-      } catch (_) {}
+      if (AppEnv.enableFcm) {
+        try {
+          currentToken = await FirebaseMessaging.instance.getToken();
+        } catch (_) {}
+        try {
+          await FirebaseMessaging.instance.deleteToken();
+        } catch (_) {}
+      }
 
       await Prefs.clearAll();
 
@@ -447,9 +449,11 @@ class ApiClient {
   // [UPDATE] Logout aman online/offline: membersihkan sesi & menangani deferred FCM revocation
   Future<void> logout() async {
     String? currentToken;
-    try {
-      currentToken = await FirebaseMessaging.instance.getToken();
-    } catch (_) {}
+    if (AppEnv.enableFcm) {
+      try {
+        currentToken = await FirebaseMessaging.instance.getToken();
+      } catch (_) {}
+    }
 
     bool serverSuccess = false;
     try {
@@ -459,9 +463,11 @@ class ApiClient {
       // Offline: backend tidak dapat dihubungi saat ini
     }
 
-    try {
-      await FirebaseMessaging.instance.deleteToken();
-    } catch (_) {}
+    if (AppEnv.enableFcm) {
+      try {
+        await FirebaseMessaging.instance.deleteToken();
+      } catch (_) {}
+    }
 
     await Prefs.clearAll();
 
@@ -490,6 +496,16 @@ class ApiClient {
   }
   Future<void> confirmPasswordResetOtpWa({required String phone, required String code, required String newPassword}) {
     return resetPasswordByOtp(phone: phone, code: code, newPassword: newPassword);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _post('$base/api/me/change-password', {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    }, auth: true);
   }
 
   /* ========== PUBLIC CONTENT ========== */
