@@ -443,28 +443,13 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     VoidCallback? onStartMutating,
     VoidCallback? onDeleted,
   }) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Hapus Pengukuran?', style: TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.bold)),
-        content: const Text('Data pengukuran tanggal ini akan dihapus permanen dari grafik.', style: TextStyle(fontFamily: 'Inter')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(fontFamily: 'Inter', color: Color(0xFF64748B))),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text('Hapus', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+    final confirm = await showAppConfirmDialog(
+      context,
+      title: 'Hapus Pengukuran?',
+      message: 'Data pengukuran tanggal ini akan dihapus permanen dari grafik.',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      isDestructive: true,
     );
 
     if (confirm != true) return;
@@ -1419,35 +1404,13 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     VoidCallback? onStartMutating,
     VoidCallback? onDeleted,
   }) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Hapus Catatan Tinjauan?',
-          style: TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-        ),
-        content: const Text(
-          'Tindakan ini tidak dapat dibatalkan. Catatan ulasan klinis ini akan dihapus secara permanen.',
-          style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF475569)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text('Hapus', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
+    final confirm = await showAppConfirmDialog(
+      context,
+      title: 'Hapus Catatan Tinjauan?',
+      message: 'Tindakan ini tidak dapat dibatalkan. Catatan ulasan klinis ini akan dihapus secara permanen.',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      isDestructive: true,
     );
 
     if (confirm != true) return;

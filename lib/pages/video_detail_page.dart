@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:chewie/chewie.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../core/pdf_helper.dart';
 import '../core/youtube_helper.dart';
 import '../routes.dart';
 import '../widgets/common.dart';
+import '../widgets/document_webview_reader.dart';
+import '../widgets/offline_download_bar.dart';
 import 'module_detail_page.dart';
 
 /// Arguments model for navigating to VideoDetailPage
@@ -15,6 +19,7 @@ class VideoDetailArguments {
   final String? itemId;
   final String title;
   final String url;
+  final String? downloadUrl;
   final String? description;
   final String? moduleTitle;
   final List<Map<String, dynamic>> relatedVideos;
@@ -23,6 +28,7 @@ class VideoDetailArguments {
     this.itemId,
     required this.title,
     required this.url,
+    this.downloadUrl,
     this.description,
     this.moduleTitle,
     this.relatedVideos = const [],
@@ -46,14 +52,18 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
   bool _isLoading = true;
   String? _errorMessage;
   Timer? _loadingTimeout;
-  bool _isCustomWidgetShown = false;
 
   String? _currentItemId;
   late String _currentTitle;
   late String _currentUrl;
+  String? _currentDownloadUrl;
   late String? _currentDescription;
   late String? _currentModuleTitle;
   late List<Map<String, dynamic>> _relatedVideos;
+
+  VideoPlayerController? _localVideoCtrl;
+  ChewieController? _localChewieCtrl;
+  bool _playingOffline = false;
 
   @override
   void initState() {
@@ -61,6 +71,7 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
     _currentItemId = widget.args.itemId;
     _currentTitle = widget.args.title;
     _currentUrl = widget.args.url;
+    _currentDownloadUrl = widget.args.downloadUrl;
     _currentDescription = widget.args.description;
     _currentModuleTitle = widget.args.moduleTitle;
     _relatedVideos = widget.args.relatedVideos;
@@ -69,9 +80,42 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
     _loadVideo();
   }
 
+  void _disposeLocalPlayer() {
+    _localChewieCtrl?.dispose();
+    _localChewieCtrl = null;
+    _localVideoCtrl?.dispose();
+    _localVideoCtrl = null;
+    _playingOffline = false;
+  }
+
+  Future<void> _playOfflineVideo(File localFile) async {
+    _loadingTimeout?.cancel();
+    _disposeLocalPlayer();
+    final vp = VideoPlayerController.file(localFile);
+    await vp.initialize();
+    if (!mounted) {
+      await vp.dispose();
+      return;
+    }
+    final chewie = ChewieController(
+      videoPlayerController: vp,
+      autoPlay: true,
+      looping: false,
+      allowFullScreen: true,
+    );
+    setState(() {
+      _localVideoCtrl = vp;
+      _localChewieCtrl = chewie;
+      _playingOffline = true;
+      _isLoading = false;
+      _errorMessage = null;
+    });
+  }
+
   @override
   void dispose() {
     _loadingTimeout?.cancel();
+    _disposeLocalPlayer();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _controller.loadRequest(Uri.parse('about:blank'));
     super.dispose();
@@ -124,67 +168,11 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
         ),
       );
 
-    _setupCustomWidgetCallbacks();
-  }
-
-  void _setupCustomWidgetCallbacks() {
-    if (_controller.platform is AndroidWebViewController) {
-      final androidController = _controller.platform as AndroidWebViewController;
-      final cookieManager = WebViewCookieManager().platform;
-      if (cookieManager is AndroidWebViewCookieManager) {
-        cookieManager.setAcceptThirdPartyCookies(androidController, true);
-      }
-      androidController.setMediaPlaybackRequiresUserGesture(false);
-      androidController.setCustomWidgetCallbacks(
-        onShowCustomWidget: (Widget widget, OnHideCustomWidgetCallback callback) {
-          if (!mounted) return;
-          _isCustomWidgetShown = true;
-          // Hide status bar & navigation bar to ensure buttons are never covered
-          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (BuildContext routeContext) {
-                return PopScope(
-                  canPop: true,
-                  onPopInvokedWithResult: (bool didPop, dynamic result) {
-                    if (didPop) {
-                      _isCustomWidgetShown = false;
-                      callback();
-                      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-                    }
-                  },
-                  child: Scaffold(
-                    backgroundColor: Colors.black,
-                    body: SafeArea(
-                      child: SizedBox.expand(
-                        child: widget,
-                      ),
-                    ),
-                  ),
-                );
-              },
-              fullscreenDialog: true,
-            ),
-          ).then((_) {
-            if (_isCustomWidgetShown) {
-              _isCustomWidgetShown = false;
-              callback();
-            }
-            SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-          });
-        },
-        onHideCustomWidget: () {
-          SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-          if (_isCustomWidgetShown && mounted) {
-            _isCustomWidgetShown = false;
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            }
-          }
-        },
-      );
-    }
+    configureAndroidWebView(
+      _controller,
+      getContext: () => context,
+      isMounted: () => mounted,
+    );
   }
 
   void _loadVideo() {
@@ -220,10 +208,12 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
   }
 
   void _switchVideo(Map<String, dynamic> video) {
+    _disposeLocalPlayer();
     setState(() {
       _currentItemId = video['id']?.toString();
       _currentTitle = video['title'] ?? 'Video Edukasi';
       _currentUrl = video['url'] ?? '';
+      _currentDownloadUrl = video['downloadUrl']?.toString();
       _currentDescription = video['description'] as String?;
     });
     _loadVideo();
@@ -265,6 +255,7 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
           itemId: item['id']?.toString(),
           title: (item['title'] ?? 'Materi Edukasi').toString(),
           url: (item['url'] ?? '').toString(),
+          downloadUrl: item['downloadUrl']?.toString(),
           description: item['description'] as String?,
           moduleTitle: _currentModuleTitle,
           kind: format,
@@ -376,10 +367,13 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
               aspectRatio: 16 / 9,
               child: Stack(
                 children: [
-                  RepaintBoundary(
-                    child: WebViewWidget(controller: _controller),
-                  ),
-                  if (_isLoading)
+                  if (_playingOffline && _localChewieCtrl != null)
+                    Chewie(controller: _localChewieCtrl!)
+                  else
+                    RepaintBoundary(
+                      child: WebViewWidget(controller: _controller),
+                    ),
+                  if (_isLoading && !_playingOffline)
                     Container(
                       color: Colors.black.withAlpha(180),
                       child: const Center(
@@ -522,6 +516,17 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
                       ),
                     ),
                   ],
+                ),
+
+                const SizedBox(height: 12),
+
+                OfflineDownloadBar(
+                  itemId: _currentItemId,
+                  title: _currentTitle,
+                  primaryUrl: _currentUrl,
+                  downloadUrl: _currentDownloadUrl,
+                  mediaType: 'video',
+                  onPlayOfflineVideo: _playOfflineVideo,
                 ),
 
                 const SizedBox(height: 20),

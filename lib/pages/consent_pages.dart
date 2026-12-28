@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/constants.dart';
+import '../core/storage.dart';
 import '../routes.dart';
 import '../services/api_client.dart';
+import '../widgets/common.dart';
 
 String _formatDate(String? isoString) {
   if (isoString == null || isoString.isEmpty) return kConsentLastUpdated;
@@ -171,48 +173,40 @@ class _ConsentRegisterPageState extends State<ConsentRegisterPage> {
     _loadContent();
   }
 
+  Future<void> _showPendingAdminDialog({
+    required String title,
+    required String message,
+  }) async {
+    if (!mounted) return;
+    final goLogin = await showAppActionDialog(
+      context,
+      title: title,
+      message: message,
+      variant: InfoDialogVariant.warning,
+      icon: Icons.hourglass_top_rounded,
+      primaryLabel: 'Kembali ke Masuk',
+      secondaryLabel: 'Baca Materi (Mode Tamu)',
+      barrierDismissible: false,
+      canPop: false,
+    );
+    if (!mounted) return;
+    if (goLogin == false) {
+      await Prefs.clearAll();
+      await Prefs.setRole('guest');
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, Routes.patientShell, (_) => false);
+    } else {
+      Navigator.pushNamedAndRemoveUntil(context, Routes.login, (_) => false);
+    }
+  }
+
   // Helper Alert Dialog
   Future<void> _showDialogInfo(String title, String message, {bool isError = false}) {
-    return showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(
-              isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  color: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          message,
-          style: const TextStyle(fontSize: 15, color: Color(0xFF334155)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "OK",
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF10B981),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return showAppInfoDialog(
+      context,
+      title: title,
+      message: message,
+      isError: isError,
     );
   }
 
@@ -308,7 +302,20 @@ class _ConsentRegisterPageState extends State<ConsentRegisterPage> {
       );
 
       // Tangani akun yang sudah ada namun belum aktif
+      final verificationMode = (res is Map && res['verificationMode'] is String)
+          ? res['verificationMode'] as String
+          : 'admin';
       final resCode = (res is Map && res['code'] is String) ? res['code'] as String : null;
+      if (verificationMode == 'admin') {
+        await _showPendingAdminDialog(
+          title: resCode == 'ACCOUNT_NOT_ACTIVATED' ? 'Menunggu Verifikasi Admin' : 'Pendaftaran Berhasil',
+          message: resCode == 'ACCOUNT_NOT_ACTIVATED'
+              ? 'Akun Anda sudah terdaftar dan sedang menunggu verifikasi dari Admin/tim pendamping. Sambil menunggu, Anda dapat membaca materi melalui Mode Tamu.'
+              : 'Akun Anda berhasil didaftarkan dan sedang menunggu verifikasi dari Admin/tim pendamping. Sambil menunggu, Anda tetap dapat membaca materi edukasi melalui Mode Tamu.',
+        );
+        return;
+      }
+
       if (resCode == 'ACCOUNT_NOT_ACTIVATED') {
         await _showDialogInfo(
           "Akun Belum Aktif",

@@ -119,12 +119,14 @@ class WhatsAppGroupCard extends StatelessWidget {
   final String url;
   final String title;
   final String description;
+  final String ctaLabel;
 
   const WhatsAppGroupCard({
     super.key,
     required this.url,
     this.title = '',
     this.description = '',
+    this.ctaLabel = '',
   });
 
   Future<void> _openGroup(BuildContext context) async {
@@ -176,6 +178,7 @@ class WhatsAppGroupCard extends StatelessWidget {
     final displayDesc = description.trim().isNotEmpty
         ? description.trim()
         : 'Bergabung bersama orang tua dan tim pendamping untuk diskusi & informasi.';
+    final displayCta = ctaLabel.trim().isNotEmpty ? ctaLabel.trim() : 'Gabung Grup WhatsApp';
     final isLargeText = MediaQuery.textScalerOf(context).scale(14) > 18;
 
     final ctaButton = ConstrainedBox(
@@ -194,10 +197,10 @@ class WhatsAppGroupCard extends StatelessWidget {
           bubbleColor: Colors.white,
           glyphColor: Color(0xFF128C7E),
         ),
-        label: const Text(
-          'Gabung Grup WhatsApp',
+        label: Text(
+          displayCta,
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 13,
             fontWeight: FontWeight.w700,

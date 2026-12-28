@@ -5,7 +5,6 @@ import '../core/link_utils.dart';
 import '../core/storage.dart';
 import '../services/api_client.dart';
 import '../widgets/common.dart';
-import '../widgets/in_app_viewer_page.dart';
 import '../widgets/whatsapp_group_card.dart';
 
 class ContactResearchersPage extends StatefulWidget {
@@ -99,23 +98,10 @@ class _ContactResearchersPageState extends State<ContactResearchersPage> {
   }
 
   Future<void> _openWhatsApp(String? phone, {String? name}) async {
-    final p = _normalizeForWa(phone);
-    if (p.isEmpty) {
+    final msg = 'Halo${name != null ? " $name" : ""}, saya ingin berkonsultasi.';
+    final ok = await launchWhatsAppWithFallback(context, phone, text: msg);
+    if (!ok) {
       _showDialogInfo("Error", "Nomor tidak tersedia", isError: true);
-      return;
-    }
-    final msg = Uri.encodeComponent('Halo${name != null ? " $name" : ""}, saya ingin berkonsultasi.');
-    final uri = Uri.parse('https://wa.me/$p?text=$msg');
-
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok) {
-        if (!mounted) return;
-        Navigator.push(context, MaterialPageRoute(builder: (_) => InAppViewerPage(title: 'WhatsApp: $p', url: uri.toString())));
-      }
-    } catch (_) {
-      if (!mounted) return;
-      Navigator.push(context, MaterialPageRoute(builder: (_) => InAppViewerPage(title: 'WhatsApp: $p', url: uri.toString())));
     }
   }
 
@@ -319,6 +305,7 @@ class _ContactResearchersPageState extends State<ContactResearchersPage> {
                         url: _waGroup['url'] ?? '',
                         title: _waGroup['title'] ?? '',
                         description: _waGroup['description'] ?? '',
+                        ctaLabel: _waGroup['ctaLabel'] ?? '',
                       ),
                       const SizedBox(height: 16),
                     ],

@@ -1,4 +1,4 @@
-// ignore_for_file: deprecated_member_use, depend_on_referenced_packages
+// ignore_for_file: depend_on_referenced_packages // timezone is transitive via flutter_local_notifications
 import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -23,7 +23,8 @@ class FcmService {
   final _localNotifications = FlutterLocalNotificationsPlugin();
   bool _listenersAttached = false;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
-  StreamSubscription<String>? _tokenRefreshSub;
+  StreamSubscription<String>? _onRegisteredSub;
+  StreamSubscription<String>? _onUnregisteredSub;
   StreamSubscription<RemoteMessage>? _onMessageSub;
   StreamSubscription<RemoteMessage>? _onMessageOpenedAppSub;
 
@@ -73,84 +74,100 @@ class FcmService {
         return;
       }
 
-      // 2.5 Sinkronisasi penarikan token FCM offline yang tertunda jika ada
+      // 2.5 Sinkronisasi penarikan ID FCM offline yang tertunda jika ada
       await syncPendingTokenRevocation();
 
-      // 3. Ambil Token & Kirim ke Backend
-      final fcmToken = await _firebaseMessaging.getToken();
-      if (kDebugMode) {
-        debugPrint("🔥 FCM Token: $fcmToken");
+      // 3. Pasang listener SEBELUM memanggil register() agar event onRegistered pertama tidak terlewat
+      if (!_listenersAttached) {
+        _listenersAttached = true;
+
+        // Pasang listener konektivitas agar otomatis sinkron saat internet kembali aktif
+        _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
+          if (results.any((r) => r != ConnectivityResult.none)) {
+            syncPendingTokenRevocation();
+          }
+        });
+
+        _onRegisteredSub = _firebaseMessaging.onRegistered.listen((fid) async {
+          final cleanFid = fid.trim();
+          if (cleanFid.isEmpty) return;
+          if (kDebugMode) {
+            debugPrint("🔥 FCM FID Registered: $cleanFid");
+          }
+          await Prefs.setFcmDeviceId(cleanFid);
+          final auth = await Prefs.getToken();
+          if (auth != null && auth.isNotEmpty) {
+            await _sendTokenToBackend(cleanFid);
+          }
+        });
+
+        _onUnregisteredSub = _firebaseMessaging.onUnregistered.listen((fid) async {
+          if (kDebugMode) {
+            debugPrint("🔕 FCM FID Unregistered: $fid");
+          }
+          await Prefs.clearFcmDeviceId();
+        });
+
+        // 4. Handle Foreground Notification (Saat aplikasi dibuka)
+        _onMessageSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+          // Guard: Jika pengguna saat ini tidak memiliki sesi (sudah logout), abaikan notifikasi foreground
+          final token = await Prefs.getToken();
+          if (token == null) {
+            debugPrint('🔕 Abaikan notifikasi foreground karena pengguna sudah logout');
+            return;
+          }
+
+          debugPrint('🔔 Pesan Foreground: ${message.notification?.title}');
+
+          RemoteNotification? notification = message.notification;
+          AndroidNotification? android = message.notification?.android;
+          final route = message.data['route'] as String?;
+
+          if (notification != null && android != null) {
+            await _localNotifications.show(
+              id: notification.hashCode,
+              title: notification.title,
+              body: notification.body,
+              payload: route ?? Routes.notifications,
+              notificationDetails: NotificationDetails(
+                android: AndroidNotificationDetails(
+                  channel.id,
+                  channel.name,
+                  channelDescription: channel.description,
+                  icon: '@mipmap/launcher_icon',
+                  importance: Importance.max,
+                  priority: Priority.high,
+                ),
+              ),
+            );
+          }
+        });
+
+        // 5. Handle Background Notification Click (App is running in background)
+        _onMessageOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+          debugPrint('🔔 Pesan Background di-klik: ${message.data}');
+          final route = message.data['route'] as String?;
+          _handleNavigation(route ?? Routes.notifications);
+        });
+
+        // 6. Handle Terminated Notification Click (App is opened from cold state)
+        _firebaseMessaging.getInitialMessage().then((RemoteMessage? message) {
+          if (message != null) {
+            debugPrint('🔔 Pesan Terminated di-klik: ${message.data}');
+            final route = message.data['route'] as String?;
+            Future.delayed(const Duration(milliseconds: 500), () {
+              _handleNavigation(route ?? Routes.notifications);
+            });
+          }
+        });
       }
-      if (fcmToken != null) {
+
+      // 7. Registrasikan perangkat untuk memperoleh/menyegarkan Firebase Installation ID (FID)
+      await _firebaseMessaging.register();
+      final auth = await Prefs.getToken();
+      if (auth != null && auth.isNotEmpty) {
         await sendCurrentToken();
       }
-
-      if (_listenersAttached) return;
-      _listenersAttached = true;
-
-      // Pasang listener konektivitas agar otomatis sinkron saat internet kembali aktif
-      _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
-        if (results.any((r) => r != ConnectivityResult.none)) {
-          syncPendingTokenRevocation();
-        }
-      });
-
-      _tokenRefreshSub = FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-        _sendTokenToBackend(newToken);
-      });
-
-      // 4. Handle Foreground Notification (Saat aplikasi dibuka)
-      _onMessageSub = FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-        // Guard: Jika pengguna saat ini tidak memiliki sesi (sudah logout), abaikan notifikasi foreground
-        final token = await Prefs.getToken();
-        if (token == null) {
-          debugPrint('🔕 Abaikan notifikasi foreground karena pengguna sudah logout');
-          return;
-        }
-
-        debugPrint('🔔 Pesan Foreground: ${message.notification?.title}');
-
-        RemoteNotification? notification = message.notification;
-        AndroidNotification? android = message.notification?.android;
-        final route = message.data['route'] as String?;
-
-        if (notification != null && android != null) {
-          await _localNotifications.show(
-            id: notification.hashCode,
-            title: notification.title,
-            body: notification.body,
-            payload: route ?? Routes.notifications,
-            notificationDetails: NotificationDetails(
-              android: AndroidNotificationDetails(
-                channel.id,
-                channel.name,
-                channelDescription: channel.description,
-                icon: '@mipmap/launcher_icon',
-                importance: Importance.max,
-                priority: Priority.high,
-              ),
-            ),
-          );
-        }
-      });
-
-      // 5. Handle Background Notification Click (App is running in background)
-      _onMessageOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        debugPrint('🔔 Pesan Background di-klik: ${message.data}');
-        final route = message.data['route'] as String?;
-        _handleNavigation(route ?? Routes.notifications);
-      });
-
-      // 6. Handle Terminated Notification Click (App is opened from cold state)
-      _firebaseMessaging.getInitialMessage().then((RemoteMessage? message) {
-        if (message != null) {
-          debugPrint('🔔 Pesan Terminated di-klik: ${message.data}');
-          final route = message.data['route'] as String?;
-          Future.delayed(const Duration(milliseconds: 500), () {
-            _handleNavigation(route ?? Routes.notifications);
-          });
-        }
-      });
     } catch (e) {
       debugPrint("⚠️ FCM Init Error: $e");
     }
@@ -158,11 +175,13 @@ class FcmService {
 
   Future<void> dispose() async {
     await _connectivitySub?.cancel();
-    await _tokenRefreshSub?.cancel();
+    await _onRegisteredSub?.cancel();
+    await _onUnregisteredSub?.cancel();
     await _onMessageSub?.cancel();
     await _onMessageOpenedAppSub?.cancel();
     _connectivitySub = null;
-    _tokenRefreshSub = null;
+    _onRegisteredSub = null;
+    _onUnregisteredSub = null;
     _onMessageSub = null;
     _onMessageOpenedAppSub = null;
     _listenersAttached = false;
@@ -180,12 +199,13 @@ class FcmService {
   Future<void> sendCurrentToken() async {
     if (!AppEnv.enableFcm) return;
     try {
-      final token = await _firebaseMessaging.getToken();
-      if (token != null) {
-        await _sendTokenToBackend(token);
+      final cachedFid = await Prefs.getFcmDeviceId();
+      if (cachedFid != null && cachedFid.isNotEmpty) {
+        await _sendTokenToBackend(cachedFid);
       }
+      await _firebaseMessaging.register();
     } catch (e) {
-      debugPrint("⚠️ Gagal ambil token manual: $e");
+      debugPrint("⚠️ Gagal registrasi FID FCM: $e");
     }
   }
 
@@ -215,11 +235,12 @@ class FcmService {
         sound: true,
       );
 
-      final token = await _firebaseMessaging.getToken();
-      if (token != null) {
-        await _api.updateFcmToken(token);
-        debugPrint("✅ Notifikasi Diaktifkan (Token Sent)");
+      final cachedFid = await Prefs.getFcmDeviceId();
+      if (cachedFid != null && cachedFid.isNotEmpty) {
+        await _api.updateFcmToken(cachedFid);
+        debugPrint("✅ Notifikasi Diaktifkan (Cached FID Sent)");
       }
+      await _firebaseMessaging.register();
     } catch (e) {
       debugPrint("❌ Gagal enable notif: $e");
       rethrow;
@@ -315,8 +336,9 @@ class FcmService {
         await _api.revokeFcmTokenPublic(pendingToken.trim());
         await Prefs.clearPendingFcmRevocation();
         try {
-          await _firebaseMessaging.deleteToken();
+          await _firebaseMessaging.unregister();
         } catch (_) {}
+        await Prefs.clearFcmDeviceId();
         debugPrint("✅ Token FCM offline berhasil dicabut dari backend & perangkat");
       }
     } catch (e) {

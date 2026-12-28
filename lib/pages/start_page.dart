@@ -96,22 +96,9 @@ class _StartPageState extends State<StartPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const AppLogo(size: 110),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         const Text(
-                          'Empowering Neonatal Integrated Care',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF475569),
-                            letterSpacing: 0.2,
-                            height: 1.3,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        const Text(
-                          'Selamat Datang',
+                          'Halo, Ayah & Ibu',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: 'Nunito',
@@ -121,7 +108,19 @@ class _StartPageState extends State<StartPage> {
                             height: 1.2,
                           ),
                         ),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Kami siap membantu Anda mengenal kondisi bayi, lingkungan perawatan, dan cara merawat si kecil dengan mudah.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF475569),
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
                         SizedBox(
                           width: double.infinity,
                           height: 48,

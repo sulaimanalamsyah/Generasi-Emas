@@ -64,114 +64,75 @@ class _SplashPageState extends State<SplashPage> {
           debugPrint("🚀 Update Available: $currentVersion -> $latestVersion (Force: $forceUpdate)");
 
           // Tampilkan Dialog
-          await showDialog(
-            context: context,
+          await showAppActionDialog(
+            context,
+            title: 'Update Tersedia',
+            message: forceUpdate
+                ? 'Versi aplikasi Anda ($currentVersion) sudah usang. Mohon update ke versi terbaru ($latestVersion) agar aplikasi berjalan optimal.'
+                : 'Versi baru ($latestVersion) tersedia. Apakah Anda ingin update sekarang?',
+            variant: forceUpdate ? InfoDialogVariant.warning : InfoDialogVariant.info,
+            icon: Icons.system_update_rounded,
+            primaryLabel: 'Update Sekarang',
+            secondaryLabel: forceUpdate ? null : 'Nanti Saja',
             barrierDismissible: !forceUpdate,
-            builder: (ctx) => PopScope(
-              canPop: !forceUpdate,
-              child: AlertDialog(
-                title: const Row(
-                  children: [
-                    Icon(Icons.system_update, color: Colors.teal),
-                    SizedBox(width: 8),
-                    Text("Update Tersedia"),
-                  ],
-                ),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      forceUpdate
-                          ? "Versi aplikasi Anda ($currentVersion) sudah usang. Mohon update ke versi terbaru ($latestVersion) agar aplikasi berjalan optimal."
-                          : "Versi baru ($latestVersion) tersedia. Apakah Anda ingin update sekarang?",
+            canPop: !forceUpdate,
+            extraContent: releaseNotes.trim().isNotEmpty
+                ? Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
-                    if (releaseNotes.trim().isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Catatan Pembaruan:',
+                          style: TextStyle(
+                            fontFamily: 'Nunito',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Catatan Pembaruan:",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              releaseNotes.trim(),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 4),
+                        Text(
+                          releaseNotes.trim(),
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12.5,
+                            color: Color(0xFF475569),
+                            height: 1.4,
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-                actions: [
-                  if (!forceUpdate)
-                    TextButton(
-                      // Gunakan ctx (Dialog Context) untuk menutup dialog
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text("Nanti Saja"),
+                      ],
                     ),
-                  FilledButton(
-                    onPressed: () async {
-                      if (storeUrl.isNotEmpty) {
-                        final uri = Uri.parse(storeUrl);
-
-                        try {
-                          final success = await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          );
-
-                          if (!success) {
-                            throw 'Could not launch $uri';
-                          }
-                        } catch (e) {
-                          debugPrint("🔴 Gagal membuka link: $e");
-
-                          // [FIX] Gunakan ctx (context dialog) dan cek ctx.mounted
-                          if (!ctx.mounted) return;
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: Text("Gagal membuka link: $e")),
-                          );
-                        }
-                      } else {
-                        // [FIX] Gunakan ctx dan cek ctx.mounted
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text("Link update belum tersedia.")),
-                          );
-                        }
-                      }
-
-                      // [FIX UTAMA] Perbaikan Async Gap
-                      if (!forceUpdate) {
-                        // Pastikan DIALOG context (ctx) masih valid sebelum pop
-                        if (!ctx.mounted) return;
-                        Navigator.pop(ctx);
-                      }
-                    },
-                    child: const Text("Update Sekarang"),
-                  ),
-                ],
-              ),
-            ),
+                  )
+                : null,
+            onPrimaryPressed: (ctx) async {
+              if (storeUrl.isNotEmpty) {
+                final uri = Uri.parse(storeUrl);
+                try {
+                  final success = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  if (!success) throw 'Could not launch $uri';
+                } catch (e) {
+                  debugPrint('🔴 Gagal membuka link: $e');
+                  if (!ctx.mounted) return;
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text('Gagal membuka link: $e')),
+                  );
+                }
+              } else if (ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('Link update belum tersedia.')),
+                );
+              }
+              if (!forceUpdate && ctx.mounted) {
+                Navigator.pop(ctx);
+              }
+            },
           );
 
           if (forceUpdate) return;
@@ -185,10 +146,15 @@ class _SplashPageState extends State<SplashPage> {
     // 2. Fetch Config Link Form
     // ------------------------------------------------------------
     try {
-      final links = await api.getFormConfig();
-      if (links.isNotEmpty) {
-        debugPrint("🔍 DEBUG LINK CONFIG DITERIMA: ${links.length} items");
-        await Prefs.setFormLinks(links);
+      final meta = await api.getFormConfigMeta();
+      final linksRaw = meta['links'];
+      final labelsRaw = meta['labels'];
+      if (linksRaw is Map && linksRaw.isNotEmpty) {
+        debugPrint("🔍 DEBUG LINK CONFIG DITERIMA: ${linksRaw.length} items");
+        await Prefs.setFormLinks(linksRaw.cast<String, dynamic>());
+      }
+      if (labelsRaw is Map && labelsRaw.isNotEmpty) {
+        await Prefs.setFormLabels(labelsRaw.cast<String, dynamic>());
       }
     } catch (e) {
       debugPrint("⚠️ Offline/Gagal load config: $e");

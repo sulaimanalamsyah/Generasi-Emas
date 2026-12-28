@@ -19,6 +19,8 @@
 
 **ENICare** (`com.enicare.app`) is the Flutter Android/iOS client for **Model I-FINC** (*Indonesian Family Integrated Neonatal Care*), empowering mothers, fathers, guests, and neonatal nurses to collaborate in daily NICU care. Designed for accessibility at maximum system font sizes and resilient offline hospital connectivity, it connects seamlessly with the `generasi_emas_api` backend.
 
+> **Sibling Docs:** See [Workspace Overview (`../README.md`)](../README.md) and [Backend & Admin Portal (`../generasi_emas_api/README.md`)](../generasi_emas_api/README.md).
+
 ---
 
 ## 2. Table of Contents
@@ -49,16 +51,19 @@ Parents with preterm or critically ill newborns in the NICU often face anxiety, 
 
 ## 4. Features
 
-- **Accessibility & Adaptive Chrome:** Unclamped dynamic OS font scaling across all screens using `Flexible`, `Expanded`, `Wrap`, `ResponsiveActionButtonBar`, and `SingleChildScrollView`; consistent dark-icon `kLightSystemUiOverlayStyle` status bars; unified `EnicarePickerField` / `showEnicareOptionSheet` / `showEnicareDatePicker` pickers; reader scroll-lock toggle (`EnicareReaderSectionFrame`); `48x48 dp` minimum touch targets; and `SafeArea`-protected screens & bottom sheets (`useSafeArea: true`).
-- **Start Page Guides & Community:** Start Page access to **Panduan Registrasi & Aplikasi** (Admin-configurable video/PDF links including Google Drive & external links) and a dedicated **WhatsApp Group** card.
-- **Mode Tamu (Guest Access):** Instant unauthenticated access to `Video`, `Modul`, `Referensi`, Banner Carousel links, `Minimal Guest Profile`, app version footer on Start/Profile, explicit exit buttons back to Start (`Keluar dari Mode Tamu`), and interactive gate modals guiding users to login/register for clinical features.
+- **Accessibility, Dialogs & Adaptive Chrome:** Unclamped dynamic OS font scaling across all screens using `Flexible`, `Expanded`, `Wrap`, `ResponsiveActionButtonBar`, and `SingleChildScrollView`; unified modal dialogs (`showAppInfoDialog`, `showAppConfirmDialog`, `showAppActionDialog`, `showGuestGateDialog` in `common.dart`); consistent dark-icon `kLightSystemUiOverlayStyle` status bars; unified `EnicarePickerField` / `showEnicareOptionSheet` / `showEnicareDatePicker` pickers; shared `DocumentWebViewCanvas` & `EnicareReaderSectionFrame`; `48x48 dp` minimum touch targets; and `SafeArea`-protected screens & bottom sheets (`useSafeArea: true`).
+- **Start Page Guides, Friendly Onboarding & Community:** Concise, calming Indonesian greeting on Start & Home (`"Halo, Ayah & Ibu"` / `"Buka Panduan"`), reordered Patient Home (`Hero` → `Aktivitas NICU Saat Ini` → `Aksi Cepat 2×2` → `Ringkasan Si Kecil` → `Edukasi & Berita Hari Ini` → `WhatsAppGroupCard`), learning-first 2×2 Home grid (`Video`, `Modul`, `Kuis`, and **`Evaluasi & Referensi`** folder grouping Pre-Test, Post-Test, and Referensi), **Panduan Registrasi & Aplikasi** (video/PDF external & Google Drive links), and a dedicated **WhatsApp Group** card with an Admin-editable CTA button label.
+- **Offline Material Downloads:** App-private download manager (`path_provider` + `open_filex` for PDFs and local `video_player`/`chewie` playback for MP4 videos) supporting Google Drive files and optional Admin-provided `downloadUrl` backups for YouTube, DOI, and `flipbookpdf.net` resources.
+- **Pending Admin Verification & Forgot Password (`Hubungi Admin`):** Registration supports Admin manual approval (`REGISTRATION_VERIFICATION_MODE=admin`), guiding parents to explore educational content in **Mode Tamu** while awaiting approval. Forgot Password defaults to a **Hubungi Admin via WhatsApp** flow (`ENABLE_PASSWORD_RESET_OTP=false`) using active public contacts with a pre-filled reset message while keeping the OTP reset screen intact behind a compile-time flag.
+- **Mode Tamu (Guest Access):** Instant unauthenticated access to `Video`, `Modul`, `Referensi` (inside `Evaluasi & Referensi`), Banner Carousel links, `Minimal Guest Profile`, app version footer on Start/Profile, explicit exit buttons back to Start (`Keluar dari Mode Tamu`), and interactive gate modals guiding users to login/register for clinical features.
 - **Clinical Care Workflows (Ibu & Ayah):**
-  - 14-slot hourly **Jadwal Aktivitas Ibu di NICU** (`06.00–06.00` WIB) with real-time `"Sedang Berlangsung"` highlight on Home & `GuidePage`.
-  - 14-day **Logbook Ibu** with Admin-configurable dynamic maternal activity checklists, nurse accompaniment records (blue accent cue), 14-day FINC date window cues in the calendar picker, and **Jurnal Bayi** daily clinical summary (target for tapped notification reminders).
+  - 14-slot hourly **Jadwal Aktivitas Ibu di NICU** (`06.00–06.00` WIB) with real-time `"Sedang Berlangsung"` highlight on Patient Home, Nurse Home & `GuidePage`.
+  - 14-day **Logbook Ibu** with Admin-configurable dynamic maternal activity checklists, nurse accompaniment records (blue accent cue), and 14-day FINC date window cues in the calendar picker.
+  - **Jurnal Bayi (Model "Jurnal Harian"):** Displays today's full journal card with `<` / `>` stepping per calendar day (easy to fill missed days; no floating `+` button), inline `Filter Bulan/Tahun` & `Kalender` toggles in the page body (shared `journal_filter_widgets.dart`), and clean AppBar.
   - **Infant Growth Analytics:** WHO Z-Score Weight/Length/Head Circumference curves with `0 kg` ELBW/BBLR floor, **Berat Saat Lahir (`BBL`)** baseline marker at Month 0, preterm/BBLR clinical disclaimer banner, and offline read-through caching.
   - **Unlimited Dynamic Evaluations (Pre-Test, Post-Test & Kuis):** CMS-driven dynamic slots for Pre-Test, Post-Test (both paired rounds and standalone forms), and Patient Quizzes with automatic `POST /api/forms/sync-me` score refresh upon closing `InAppViewerPage`.
   - **Partner Linking & Account Security:** WhatsApp-verified read-only Father monitoring linked via maternal approval, plus direct in-app **Ubah Kata Sandi** (`POST /api/me/change-password`) enforcing the 5-rule registration password policy without requiring OTP.
-- **Clinical Nurse Dashboard (`Perawat`):** Admin-managed salutation (`Ns.`, `Dr.`, `Bd.`, or omitted when empty), patient claiming (`Pasien Binaan`), growth curve clinical validation & notes, tab-locked `NestedScrollView` patient details, per-patient score sync (`?patientId=`), dynamic Admin-only `Kuis Perawat`, and team Brainstorming view.
+- **Clinical Nurse Dashboard (`Perawat`):** Emerald gradient Hero Greeting Card matching Patient Home, **`Aktivitas NICU Saat Ini`** schedule banner, bottom **Pengaturan Akun** section (`Ubah Kata Sandi` & `Keluar` — clean AppBar), Admin-managed salutation (`Ns.`, `Dr.`, `Bd.`, or omitted when empty), patient claiming (`Pasien Binaan`), growth curve clinical validation & notes, adaptive proportional 4-tab `TabBar` on `PatientDetailPage`, read-only **Jurnal Bayi** stepping across recorded entries only with the exact same shared filter & calendar UI as Patient, per-patient score sync (`?patientId=`), dynamic Admin-only `Kuis Perawat`, and team Brainstorming view.
 - **Dynamic Daily Reminders:** `flutter_local_notifications` scheduled daily in WIB synced dynamically with server `NOTIF_SCHEDULES_JSON` and gated by `User.notificationsEnabled`, paired with idempotent FCM listener lifecycle management.
 
 ---
@@ -69,11 +74,11 @@ Parents with preterm or critically ill newborns in the NICU often face anxiety, 
 | :--- | :--- | :--- |
 | Framework & Language | Flutter / Dart SDK | `3.50.1` / `3.14.0` (`>=3.5.0 <4.0.0`) |
 | Android Toolchain | AGP / Gradle / Kotlin / JDK | `9.3.1` / `9.5.0` / `2.4.20` / Java `17` |
-| HTTP & Connectivity | `http`, `connectivity_plus`, `flutter_dotenv` | `^1.2.2`, `^7.0.0`, `^5.1.0` |
+| HTTP & Connectivity | `http`, `connectivity_plus` | `^1.2.2`, `^7.0.0` |
 | Persistence & Security | `flutter_secure_storage`, `shared_preferences` | `^11.2.0`, `^2.5.3` |
-| Media & WebView | `webview_flutter`, `video_player`, `chewie`, `cached_network_image`, `youtube_player_flutter`, `url_launcher` | Latest pub-resolved versions in `pubspec.lock` |
-| Push & Scheduling | `firebase_core`, `firebase_messaging`, `flutter_local_notifications`, `timezone` | `^5.1.0`, `^17.0.1`, `^23.0.1` |
-| Metadata & Permissions | `package_info_plus`, `permission_handler` | `^10.2.2`, `^12.0.1` |
+| Media & WebView | `webview_flutter`, `webview_flutter_android`, `video_player`, `chewie`, `path_provider`, `open_filex`, `url_launcher` | Latest pub-resolved versions in `pubspec.lock` |
+| Push & Scheduling | `firebase_core`, `firebase_messaging`, `flutter_local_notifications` *(uses transitive `timezone`)* | `^5.1.0`, `^17.0.1`, `^23.0.1` |
+| Metadata & UI | `package_info_plus`, `intl`, `material_ui`, `cupertino_ui`, `flutter_localizations` | Latest pub-resolved versions in `pubspec.lock` |
 
 ---
 
@@ -97,23 +102,24 @@ flowchart LR
 
 ```text
 Generasi_Emas/
-|-- android/
-|   |-- app/build.gradle                 # com.enicare.app, compileSdk 37, R8 shrinking, fail-fast release signing
-|   |-- app/proguard-rules.pro           # R8 keep rules for Flutter engine, Firebase, and Play Core
-|   |-- settings.gradle                  # AGP 9.3.1, Kotlin 2.4.20, google-services 4.4.4
-|   `-- gradle/wrapper/                  # Gradle 9.5.0
+|-- android/                             # com.enicare.app, compileSdk 37, R8 shrinking, fail-fast release signing
+|-- ios/                                 # iOS runner (desktop & web scaffolding removed)
 |-- assets/
-|   `-- icon.png                         # App launcher & clinical header mark
+|   |-- icon.png                         # App launcher & clinical header mark
+|   `-- icons/                           # Menu shortcut icons (modul, video, quiz, pre-test, post-test, referensi)
 |-- lib/
 |   |-- main.dart, app.dart, routes.dart # App init, Material 3 ThemeData, route table
 |   |-- firebase_options.dart            # Firebase platform options
 |   |-- core/                            # age_calculator, constants, date_formatter, form_slot_utils,
-|   |                                    # link_utils, maternal_guide_data, partner_sync, pdf_helper,
-|   |                                    # storage, weight_formatter, youtube_helper
-|   |-- services/                        # api_client.dart, fcm_service.dart
+|   |                                    # link_utils, logbook_options, maternal_guide_data, partner_sync,
+|   |                                    # pdf_helper, storage, weight_formatter, youtube_helper
+|   |-- services/                        # api_client.dart, fcm_service.dart, offline_media_service.dart
 |   |-- shells/                          # patient_shell.dart
-|   |-- widgets/                         # common.dart, growth_chart.dart, in_app_viewer_page.dart, loading_overlay.dart
-|   |-- pages/                           # Patient, Guest, Auth, Consent, App Guide, Logbook, Journal, Growth, Evaluations
+|   |-- widgets/                         # common.dart (incl. LoadingOverlay & unified dialogs),
+|   |                                    # document_webview_reader.dart, growth_chart.dart, in_app_viewer_page.dart,
+|   |                                    # journal_filter_widgets.dart, logbook_activity_widgets.dart,
+|   |                                    # offline_download_bar.dart, whatsapp_group_card.dart
+|   |-- pages/                           # Patient, Guest, Auth, Consent, App Guide, Evaluasi & Referensi, Logbook, Journal, Growth, Evaluations
 |   `-- pages/nurse/                     # home_nurse_page, nurse_agg_page, patient_detail_page,
 |                                        # nurse_assign_patient_page, quiz_nurse_page, brainstorming_nurse_page
 `-- test/
@@ -135,11 +141,9 @@ Generasi_Emas/
 ```bash
 cd Generasi_Emas
 flutter pub get
-cp .env.example .env
-# Update dev_API_BASE_URL / API_BASE_URL in .env
 flutter analyze
 flutter test
-flutter run
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:4000 --dart-define=APP_ENV=development
 ```
 
 ### Release Builds (Android)
@@ -148,8 +152,8 @@ Release builds enable **R8 code shrinking & obfuscation** (`minifyEnabled true`,
 1. Ensure `android/key.properties` is populated with your upload keystore credentials.
 2. Build split APKs or an App Bundle and verify the signing certificate:
    ```bash
-   flutter build apk --release --split-per-abi
-   flutter build appbundle --release
+   flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=<API_BASE_URL> --dart-define=APP_ENV=production
+   flutter build appbundle --release --dart-define=API_BASE_URL=<API_BASE_URL> --dart-define=APP_ENV=production
    apksigner verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
    ```
 
@@ -157,16 +161,15 @@ Release builds enable **R8 code shrinking & obfuscation** (`minifyEnabled true`,
 
 ## 9. Configuration
 
-### Environment Variables (`Generasi_Emas/.env`)
-| Key | Description |
-| :--- | :--- |
-| `API_BASE_URL` | Default base URL for REST calls (overridden by `APP_ENV`) |
-| `APP_ENV` | Environment selector (`prod` or `dev`) |
-| `prod_API_BASE_URL`, `prod_APP_ENV` | Production API URL and label |
-| `dev_API_BASE_URL`, `dev_APP_ENV` | Local/preview API URL and label |
-| `APP_NAME` | Display application name (`ENICare`) |
-| `API_TIMEOUT_SECONDS` | Default HTTP timeout duration (note: score sync uses an explicit 45s budget) |
-| `ENABLE_FCM` | Controls FCM token sync (`true` by default; local daily reminders remain active when `false`) |
+### Compile-Time Flags (`--dart-define` / `lib/core/constants.dart`)
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `API_BASE_URL` | Platform loopback (`10.0.2.2:4000` / `localhost:4000`) | Base URL for REST calls (`API_BASE` supported as legacy fallback) |
+| `APP_ENV` | `development` | Environment label (`development`, `staging`, or `production`) |
+| `APP_NAME` | `ENI Care` | Display application name |
+| `API_TIMEOUT_SECONDS` | `10` | Default HTTP timeout duration (score sync uses an explicit `25s` budget) |
+| `ENABLE_FCM` | `true` | Controls FCM token sync (`local` daily reminders remain active when `false`) |
+| `ENABLE_PASSWORD_RESET_OTP` | `false` | `false` shows **Hubungi Admin via WhatsApp** on Forgot Password; `true` re-enables WhatsApp OTP reset |
 
 ---
 
@@ -196,9 +199,11 @@ Release builds enable **R8 code shrinking & obfuscation** (`minifyEnabled true`,
 
 ## 12. What's Next?
 
-- Preterm growth curve overlays (Fenton / INTERGROWTH-21st) alongside WHO Child Growth Standards.
-- Regenerate `lib/firebase_options.dart` with `com.enicare.app` bundle ID for iOS TestFlight / App Store release.
-- Widget/integration tests covering Guest gating modals and Logbook submission.
+- **Conditional Multi-Infant Switcher (`>1` Baby per Mother):** Lightweight `ActiveInfantStore` + pill switcher in Home, Journal, Logbook, Analytics, and Nurse Patient Detail (hidden when a mother has 1 infant).
+- **Offline-First Write Queue:** Queue unsent Logbook Ibu and Baby Journal entries locally while offline (`status == 0`) and auto-sync when connectivity resumes.
+- **Preterm Growth Curves:** Overlay Fenton / INTERGROWTH-21st preterm growth references alongside WHO Child Growth Standards.
+- **Widget & Integration Tests:** Expand automated coverage for Guest gating modals, offline download bars, and Logbook submissions.
+- **iOS Release Preparation:** Regenerate `lib/firebase_options.dart` with `com.enicare.app` bundle ID for iOS TestFlight / App Store release.
 
 ---
 

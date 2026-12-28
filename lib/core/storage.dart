@@ -23,6 +23,7 @@ class Prefs {
   static const _kFormLabels = 'FORM_LABELS';
   static const _kCookie = 'auth_cookie';
   static const _kPendingFcmRevocation = 'pending_fcm_revocation';
+  static const _kFcmDeviceId = 'fcm_device_id';
   static const _kCachePrefix = 'offline_cache_';
 
   // --- TOKEN (stored in Android Keystore / iOS Keychain) ---
@@ -79,6 +80,14 @@ class Prefs {
 
   static Future<void> setPhone(String v) async => (await _p).setString(_kPhone, v);
   static Future<String?> getPhone() async => (await _p).getString(_kPhone);
+
+  // --- FCM INSTALLATION ID (FID) CACHE ---
+  static Future<void> setFcmDeviceId(String id) async =>
+      (await _p).setString(_kFcmDeviceId, id);
+  static Future<String?> getFcmDeviceId() async =>
+      (await _p).getString(_kFcmDeviceId);
+  static Future<void> clearFcmDeviceId() async =>
+      (await _p).remove(_kFcmDeviceId);
 
   // --- OFFLINE FCM REVOCATION SYNC ---
   static Future<void> setPendingFcmRevocation(String token) async =>

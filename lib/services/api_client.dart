@@ -1,4 +1,3 @@
-// ignore_for_file: deprecated_member_use
 import 'dart:convert';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
@@ -10,37 +9,6 @@ import '../core/storage.dart';
 import '../core/link_utils.dart';
 import '../app.dart';
 import '../routes.dart';
-
-// [BARU] Model untuk Data Skor Evaluasi
-// Digunakan untuk parsing data dari field 'evaluationScores' di detail pasien
-class EvaluationScore {
-  final int id;
-  final String type;     // e.g., 'PRE_CO', 'POST_PSS_1'
-  final String label;    // e.g., 'Pre-Test Co-Partner'
-  final String category; // e.g., 'PRETEST', 'POSTTEST'
-  final int score;
-  final DateTime? updatedAt;
-
-  EvaluationScore({
-    required this.id,
-    required this.type,
-    required this.label,
-    required this.category,
-    required this.score,
-    this.updatedAt,
-  });
-
-  factory EvaluationScore.fromJson(Map<String, dynamic> json) {
-    return EvaluationScore(
-      id: json['id'] ?? 0,
-      type: json['type'] ?? '',
-      label: json['label'] ?? '',
-      category: json['category'] ?? '',
-      score: json['score'] ?? 0,
-      updatedAt: ApiClient.parseDate(json['updatedAt']),
-    );
-  }
-}
 
 class ApiError implements Exception {
   final int? status;
@@ -279,11 +247,9 @@ class ApiClient {
     try {
       String? currentToken;
       if (AppEnv.enableFcm) {
+        currentToken = await Prefs.getFcmDeviceId();
         try {
-          currentToken = await FirebaseMessaging.instance.getToken();
-        } catch (_) {}
-        try {
-          await FirebaseMessaging.instance.deleteToken();
+          await FirebaseMessaging.instance.unregister();
         } catch (_) {}
       }
 
@@ -450,9 +416,7 @@ class ApiClient {
   Future<void> logout() async {
     String? currentToken;
     if (AppEnv.enableFcm) {
-      try {
-        currentToken = await FirebaseMessaging.instance.getToken();
-      } catch (_) {}
+      currentToken = await Prefs.getFcmDeviceId();
     }
 
     bool serverSuccess = false;
@@ -465,7 +429,7 @@ class ApiClient {
 
     if (AppEnv.enableFcm) {
       try {
-        await FirebaseMessaging.instance.deleteToken();
+        await FirebaseMessaging.instance.unregister();
       } catch (_) {}
     }
 
@@ -480,11 +444,8 @@ class ApiClient {
   Future<void> requestPasswordResetOtpWa({required String phone}) async {
     await _post('$base/api/auth/password/reset/request-otp', {'phone': normalizeIdPhone(phone)});
   }
-  Future<void> resetPasswordByOtp({required String phone, required String code, required String newPassword}) async {
+  Future<void> confirmPasswordResetOtpWa({required String phone, required String code, required String newPassword}) async {
     await _post('$base/api/auth/password/reset/confirm', {'phone': normalizeIdPhone(phone), 'code': code, 'new_password': newPassword});
-  }
-  Future<void> confirmPasswordResetOtpWa({required String phone, required String code, required String newPassword}) {
-    return resetPasswordByOtp(phone: phone, code: code, newPassword: newPassword);
   }
 
   Future<void> changePassword({
@@ -624,8 +585,6 @@ class ApiClient {
 
   Future<Map<String, dynamic>> nurseGetPatientDetail(String patientId) async {
     final j = await _get('$base/api/nurse/patients/$patientId', auth: true);
-    // [NOTE] Response sekarang mengandung field 'evaluationScores'
-    // yang bisa diparsing menggunakan EvaluationScore.fromJson di UI Page
     return (j is Map ? j : {'data': j})['data']?.cast<String, dynamic>() ?? (j as Map).cast<String, dynamic>();
   }
 
@@ -741,6 +700,7 @@ class ApiClient {
         'url': (j['url'] ?? '').toString().trim(),
         'title': (j['title'] ?? '').toString().trim(),
         'description': (j['description'] ?? '').toString().trim(),
+        'ctaLabel': (j['ctaLabel'] ?? '').toString().trim(),
       };
     }
     return {};
@@ -770,15 +730,6 @@ class ApiClient {
     return [];
   }
 
-  // Pretest
-  Future<List<dynamic>> getPretests() async {
-    final j = await _get('$base/api/patient/me/pretests', auth: true);
-    return (j['items'] as List?) ?? [];
-  }
-  Future<Map<String, dynamic>> completePretest({required String type, String? url, int? score}) async {
-    final j = await _post('$base/api/patient/me/pretests/complete', {'type': type, if (url != null) 'url': url, if (score != null) 'score': score}, auth: true);
-    return (j as Map).cast<String, dynamic>();
-  }
   // Posttest
   Future<Map<String, dynamic>> getPosttests() async {
     final j = await _get('$base/api/patient/me/posttests', auth: true);
@@ -798,22 +749,6 @@ class ApiClient {
   Future<List<dynamic>> getMyFormScores() async {
     final j = await _get('$base/api/forms/me', auth: true);
     return (j['items'] as List?) ?? [];
-  }
-  Future<Map<String, dynamic>?> getMyFormScore(String kind) async {
-    final j = await _get('$base/api/forms/me/$kind', auth: true);
-    return (j['item'] as Map?)?.cast<String, dynamic>();
-  }
-  // Config
-  Future<Map<String, dynamic>> getFormConfig() async {
-    try {
-      final r = await http.get(Uri.parse('$base/api/public/config/forms')).timeout(const Duration(seconds: 10));
-      if (r.statusCode == 200) {
-        return jsonDecode(r.body) as Map<String, dynamic>;
-      }
-    } catch (e) {
-      debugPrint("Gagal load config form: $e");
-    }
-    return {};
   }
   // FCM
   Future<void> updateFcmToken(String? token) async {

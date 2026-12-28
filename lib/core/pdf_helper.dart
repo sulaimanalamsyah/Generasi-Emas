@@ -62,7 +62,67 @@ class PdfHelper {
         clean.contains('publuu.com') ||
         clean.contains('calameo.com') ||
         clean.contains('fliphtml5.com') ||
+        clean.contains('flipbookpdf.net') ||
         clean.contains('issuu.com');
+  }
+
+  /// Returns a direct downloadable URL for Google Drive PDF/MP4 files or direct media links.
+  /// Returns null for YouTube, DOI, and interactive HTML5 flipbooks (including flipbookpdf.net).
+  static String? getDirectDownloadUrl(String? rawUrl) {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return null;
+    final url = rawUrl.trim();
+    final lower = url.toLowerCase();
+
+    if (lower.contains('youtube.com') ||
+        lower.contains('youtu.be') ||
+        lower.contains('youtube-nocookie.com')) {
+      return null;
+    }
+    if (isInteractiveFlipbookUrl(url)) return null;
+    if (lower.contains('doi.org/') || (url.startsWith('10.') && url.contains('/'))) {
+      return null;
+    }
+
+    final gDriveId = extractGoogleDriveFileId(url);
+    if (gDriveId != null && gDriveId.isNotEmpty) {
+      return 'https://drive.google.com/uc?export=download&confirm=t&id=$gDriveId';
+    }
+
+    if (RegExp(r'\.(pdf|mp4|m4v|mov)(\?.*)?$', caseSensitive: false).hasMatch(url)) {
+      return url;
+    }
+    return null;
+  }
+
+  /// Prefers optional Admin-provided [downloadUrl] backup, falling back to [primaryUrl].
+  static String? resolveEffectiveDownloadUrl({
+    String? downloadUrl,
+    required String primaryUrl,
+  }) {
+    final backup = (downloadUrl ?? '').trim();
+    if (backup.isNotEmpty) {
+      final parsedBackup = getDirectDownloadUrl(backup);
+      if (parsedBackup != null) return parsedBackup;
+      if (backup.startsWith('https://') || backup.startsWith('http://')) {
+        return backup;
+      }
+    }
+    return getDirectDownloadUrl(primaryUrl);
+  }
+
+  /// Human-readable source label for online-only links.
+  static String onlineOnlySourceLabel(String? rawUrl) {
+    final lower = (rawUrl ?? '').trim().toLowerCase();
+    if (lower.contains('youtube.com') ||
+        lower.contains('youtu.be') ||
+        lower.contains('youtube-nocookie.com')) {
+      return 'YouTube';
+    }
+    if (isInteractiveFlipbookUrl(rawUrl)) return 'Flipbook';
+    if (lower.contains('doi.org/') || (lower.startsWith('10.') && lower.contains('/'))) {
+      return 'DOI';
+    }
+    return 'Tautan Web';
   }
 
   /// Normalizes DOI string into a full https://doi.org/ URL.

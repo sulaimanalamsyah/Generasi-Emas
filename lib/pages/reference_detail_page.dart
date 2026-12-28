@@ -1,22 +1,22 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../core/constants.dart';
 import '../core/pdf_helper.dart';
 import '../core/youtube_helper.dart';
 import '../routes.dart';
 import '../widgets/common.dart';
+import '../widgets/document_webview_reader.dart';
+import '../widgets/offline_download_bar.dart';
 import 'video_detail_page.dart';
 
 class ReferenceDetailArguments {
   final String? itemId;
   final String title;
   final String url;
+  final String? downloadUrl;
   final String? author;
   final String? year;
   final String? category;
@@ -28,6 +28,7 @@ class ReferenceDetailArguments {
     this.itemId,
     required this.title,
     required this.url,
+    this.downloadUrl,
     this.author,
     this.year,
     this.category,
@@ -50,6 +51,7 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
   String? _currentItemId;
   late String _currentTitle;
   late String _currentUrl;
+  String? _currentDownloadUrl;
   String? _currentAuthor;
   String? _currentYear;
   String? _currentCategory;
@@ -62,7 +64,6 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
   String? _errorMessage;
   bool _isFullscreen = false;
   bool _isReaderInteractive = false;
-  bool _isCustomWidgetShown = false;
   Timer? _loadingTimeout;
 
   @override
@@ -71,6 +72,7 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
     _currentItemId = widget.args.itemId;
     _currentTitle = widget.args.title;
     _currentUrl = widget.args.url;
+    _currentDownloadUrl = widget.args.downloadUrl;
     _currentAuthor = widget.args.author;
     _currentYear = widget.args.year;
     _currentCategory = widget.args.category;
@@ -91,124 +93,27 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
   }
 
   void _initController() {
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.white)
-      ..setUserAgent(
-        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageFinished: (_) {
-            _loadingTimeout?.cancel();
-            if (mounted) {
-              setState(() => _isLoading = false);
-            }
-          },
-          onWebResourceError: (error) {
-            if (mounted) {
-              if (error.isForMainFrame != true) return;
-              if (error.description.contains("ERR_UNKNOWN_URL_SCHEME")) return;
-              _loadingTimeout?.cancel();
-              setState(() {
-                _isLoading = false;
-                _errorMessage =
-                    "Gagal memuat dokumen langsung: ${error.description}";
-              });
-            }
-          },
-          onNavigationRequest: (NavigationRequest request) {
-            final uri = Uri.parse(request.url);
-            if (request.url.contains("drive.google.com") ||
-                request.url.contains("docs.google.com") ||
-                request.url.contains("google.com") ||
-                request.url.contains("doi.org") ||
-                request.url.startsWith("about:") ||
-                request.url.startsWith("data:")) {
-              return NavigationDecision.navigate;
-            }
-            if (uri.scheme == 'http' || uri.scheme == 'https') {
-              return NavigationDecision.navigate;
-            }
-            launchUrl(uri, mode: LaunchMode.externalApplication);
-            return NavigationDecision.prevent;
-          },
-        ),
-      );
-
-    _setupCustomWidgetCallbacks();
-  }
-
-  void _setupCustomWidgetCallbacks() {
-    if (_controller.platform is AndroidWebViewController) {
-      final androidController = _controller.platform as AndroidWebViewController;
-      final cookieManager = WebViewCookieManager().platform;
-      if (cookieManager is AndroidWebViewCookieManager) {
-        cookieManager.setAcceptThirdPartyCookies(androidController, true);
-      }
-      androidController.setMediaPlaybackRequiresUserGesture(false);
-      androidController.setCustomWidgetCallbacks(
-        onShowCustomWidget: (Widget widget, OnHideCustomWidgetCallback callback) {
-          if (!mounted) return;
-          _isCustomWidgetShown = true;
-          // Hide status bar & navigation bar to ensure buttons are never covered
-          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (BuildContext routeContext) {
-                return PopScope(
-                  canPop: true,
-                  onPopInvokedWithResult: (bool didPop, dynamic result) {
-                    if (didPop) {
-                      _isCustomWidgetShown = false;
-                      callback();
-                      SystemChrome.setEnabledSystemUIMode(
-                        _isFullscreen
-                            ? SystemUiMode.immersiveSticky
-                            : SystemUiMode.edgeToEdge,
-                      );
-                    }
-                  },
-                  child: Scaffold(
-                    backgroundColor: Colors.black,
-                    body: SafeArea(
-                      child: SizedBox.expand(
-                        child: widget,
-                      ),
-                    ),
-                  ),
-                );
-              },
-              fullscreenDialog: true,
-            ),
-          ).then((_) {
-            if (_isCustomWidgetShown) {
-              _isCustomWidgetShown = false;
-              callback();
-            }
-            SystemChrome.setEnabledSystemUIMode(
-              _isFullscreen
-                  ? SystemUiMode.immersiveSticky
-                  : SystemUiMode.edgeToEdge,
-            );
+    _controller = createDocumentWebViewController(
+      getContext: () => context,
+      isMounted: () => mounted,
+      isPageFullscreen: () => _isFullscreen,
+      allowDoi: true,
+      onPageFinished: () {
+        _loadingTimeout?.cancel();
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+      },
+      onError: (msg) {
+        _loadingTimeout?.cancel();
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = msg;
           });
-        },
-        onHideCustomWidget: () {
-          SystemChrome.setEnabledSystemUIMode(
-            _isFullscreen
-                ? SystemUiMode.immersiveSticky
-                : SystemUiMode.edgeToEdge,
-          );
-          if (_isCustomWidgetShown && mounted) {
-            _isCustomWidgetShown = false;
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            }
-          }
-        },
-      );
-    }
+        }
+      },
+    );
   }
 
   void _loadReference() {
@@ -242,6 +147,7 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
       _currentItemId = ref['id']?.toString();
       _currentTitle = (ref['title'] ?? 'Referensi Medis').toString();
       _currentUrl = (ref['url'] ?? '').toString();
+      _currentDownloadUrl = ref['downloadUrl']?.toString();
       _currentAuthor = ref['author'] as String?;
       _currentYear = ref['year'] as String?;
       _currentCategory = ref['category'] as String?;
@@ -290,6 +196,7 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
           itemId: item['id']?.toString(),
           title: (item['title'] ?? 'Video Edukasi').toString(),
           url: (item['url'] ?? '').toString(),
+          downloadUrl: item['downloadUrl']?.toString(),
           description: item['summary'] as String? ?? item['description'] as String?,
           moduleTitle: _currentCategory,
           relatedVideos: _relatedReferences,
@@ -436,6 +343,14 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
 
                     // 3. Reader Quick Actions Bar
                     _buildQuickActionsBar(),
+        const SizedBox(height: 12),
+        OfflineDownloadBar(
+          itemId: _currentItemId,
+          title: _currentTitle,
+          primaryUrl: _currentUrl,
+          downloadUrl: _currentDownloadUrl,
+          mediaType: 'pdf',
+        ),
 
                     const SizedBox(height: 24),
 
@@ -660,32 +575,8 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
     required IconData icon,
     required String label,
     required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  }) =>
+      DocumentInfoBadge(icon: icon, label: label, color: color);
 
   Widget _buildReaderSection() {
     return EnicareReaderSectionFrame(
@@ -698,93 +589,14 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
   }
 
   Widget _buildReaderView({bool interactive = false}) {
-    if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline_rounded,
-                  size: 48, color: Color(0xFFEF4444)),
-              const SizedBox(height: 12),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  color: Color(0xFF334155),
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: _loadReference,
-                    icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: const Text('Coba Lagi'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kPrimary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _openInExternalBrowser,
-                    icon: const Icon(Icons.open_in_browser_rounded, size: 16),
-                    label: const Text('Buka Dokumen'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Stack(
-      children: [
-        RepaintBoundary(
-          child: WebViewWidget(
-            controller: _controller,
-            gestureRecognizers: interactive
-                ? {
-                    Factory<OneSequenceGestureRecognizer>(
-                      () => EagerGestureRecognizer(),
-                    ),
-                  }
-                : const <Factory<OneSequenceGestureRecognizer>>{},
-          ),
-        ),
-        if (_isLoading)
-          Container(
-            color: Colors.white.withValues(alpha: 0.9),
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(kPrimary),
-                  ),
-                  SizedBox(height: 14),
-                  Text(
-                    'Menyiapkan Reader Referensi Medis...',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF475569),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
+    return DocumentWebViewCanvas(
+      controller: _controller,
+      interactive: interactive,
+      isLoading: _isLoading,
+      errorMessage: _errorMessage,
+      loadingText: 'Menyiapkan Reader Referensi Medis...',
+      onRetry: _loadReference,
+      onOpenExternal: _openInExternalBrowser,
     );
   }
 

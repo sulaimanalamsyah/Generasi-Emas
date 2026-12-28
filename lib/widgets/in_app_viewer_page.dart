@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'common.dart';
+import 'document_webview_reader.dart';
 
 class InAppViewerPage extends StatefulWidget {
   final String title;
@@ -67,7 +67,6 @@ class _PdfOrWebState extends State<_PdfOrWeb> {
   late final WebViewController _c;
   bool _loading = true;
   String? _errorMessage;
-  bool _isCustomWidgetShown = false;
 
   void reloadPage() {
     setState(() {
@@ -145,65 +144,12 @@ class _PdfOrWebState extends State<_PdfOrWeb> {
         ),
       );
 
-    _setupCustomWidgetCallbacks();
+    configureAndroidWebView(
+      _c,
+      getContext: () => context,
+      isMounted: () => mounted,
+    );
     _c.loadRequest(Uri.parse(loadUrl));
-  }
-
-  void _setupCustomWidgetCallbacks() {
-    if (_c.platform is AndroidWebViewController) {
-      final androidController = _c.platform as AndroidWebViewController;
-      final cookieManager = WebViewCookieManager().platform;
-      if (cookieManager is AndroidWebViewCookieManager) {
-        cookieManager.setAcceptThirdPartyCookies(androidController, true);
-      }
-      androidController.setMediaPlaybackRequiresUserGesture(false);
-      androidController.setCustomWidgetCallbacks(
-        onShowCustomWidget: (Widget widget, OnHideCustomWidgetCallback callback) {
-          if (!mounted) return;
-          _isCustomWidgetShown = true;
-          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (BuildContext routeContext) {
-                return PopScope(
-                  canPop: true,
-                  onPopInvokedWithResult: (bool didPop, dynamic result) {
-                    if (didPop) {
-                      _isCustomWidgetShown = false;
-                      callback();
-                      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-                    }
-                  },
-                  child: Scaffold(
-                    backgroundColor: Colors.black,
-                    body: SizedBox.expand(
-                      child: widget,
-                    ),
-                  ),
-                );
-              },
-              fullscreenDialog: true,
-            ),
-          ).then((_) {
-            if (_isCustomWidgetShown) {
-              _isCustomWidgetShown = false;
-              callback();
-            }
-            SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-          });
-        },
-        onHideCustomWidget: () {
-          SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-          if (_isCustomWidgetShown && mounted) {
-            _isCustomWidgetShown = false;
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            }
-          }
-        },
-      );
-    }
   }
 
   // Helper: Memperbaiki URL YouTube/Drive agar ramah embed (Opsional)

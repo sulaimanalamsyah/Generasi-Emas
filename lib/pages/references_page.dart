@@ -141,6 +141,7 @@ class _ReferencesPageState extends State<ReferencesPage> {
         itemId: item['id']?.toString(),
         title: (item['title'] ?? 'Referensi Medis').toString(),
         url: (item['url'] ?? '').toString(),
+        downloadUrl: item['downloadUrl']?.toString(),
         author: item['author'] as String?,
         year: item['year'] as String?,
         category: item['category'] as String?,

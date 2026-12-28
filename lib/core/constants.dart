@@ -33,6 +33,9 @@ class AppEnv {
 
   /// Feature flag to enable/disable Firebase Cloud Messaging calls without removing FCM code
   static const enableFcm = bool.fromEnvironment('ENABLE_FCM', defaultValue: true);
+
+  /// Feature flag to enable/disable WhatsApp OTP password reset without removing OTP code
+  static const enablePasswordResetOtp = bool.fromEnvironment('ENABLE_PASSWORD_RESET_OTP', defaultValue: false);
 }
 
 /// Backward compatibility alias for existing network callers

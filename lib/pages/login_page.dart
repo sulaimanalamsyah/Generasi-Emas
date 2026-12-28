@@ -29,39 +29,9 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  // Modern SnackBar UI Notification replacing modal dialogs
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 4),
-      ),
-    );
+    showAppSnackBar(context, message: message, isError: isError);
   }
 
   Future<void> _submit() async {
@@ -154,6 +124,24 @@ class _LoginPageState extends State<LoginPage> {
           _showSnackBar("Email atau kata sandi salah. Silakan periksa kembali.", isError: true);
         } else if (e.status == 429) {
           _showSnackBar("Terlalu banyak percobaan masuk. Mohon tunggu beberapa saat dan coba lagi.", isError: true);
+        } else if (e.status == 403 &&
+            ((e.detail is Map && (e.detail as Map)['code'] == 'PENDING_ADMIN_VERIFICATION') ||
+                e.message.toLowerCase().contains('verifikasi admin'))) {
+          final ack = await showAppActionDialog(
+            context,
+            title: 'Menunggu Verifikasi Admin',
+            message: e.message,
+            variant: InfoDialogVariant.warning,
+            icon: Icons.hourglass_top_rounded,
+            primaryLabel: 'Mengerti',
+            secondaryLabel: 'Mode Tamu',
+          );
+          if (ack == false && mounted) {
+            await Prefs.clearAll();
+            await Prefs.setRole('guest');
+            if (!mounted) return;
+            Navigator.pushNamedAndRemoveUntil(context, Routes.patientShell, (_) => false);
+          }
         } else if (e.status == 408) {
           _showSnackBar("Waktu permintaan habis. Periksa koneksi internet Anda dan coba lagi.", isError: true);
         } else {

@@ -93,6 +93,7 @@ class _AppGuidePageState extends State<AppGuidePage> {
         'id': e['id']?.toString(),
         'title': (e['title'] ?? 'Panduan Aplikasi').toString(),
         'url': (e['url'] ?? '').toString(),
+        'downloadUrl': e['downloadUrl']?.toString(),
         'description': e['description']?.toString(),
         'kind': _formatOf(e),
       };
@@ -106,6 +107,7 @@ class _AppGuidePageState extends State<AppGuidePage> {
           itemId: item['id']?.toString(),
           title: (item['title'] ?? 'Video Panduan').toString(),
           url: (item['url'] ?? '').toString(),
+          downloadUrl: item['downloadUrl']?.toString(),
           description: item['description']?.toString(),
           moduleTitle: 'Panduan Registrasi & Aplikasi',
           relatedVideos: normalizedAll,
@@ -119,6 +121,7 @@ class _AppGuidePageState extends State<AppGuidePage> {
           itemId: item['id']?.toString(),
           title: (item['title'] ?? 'Dokumen Panduan').toString(),
           url: (item['url'] ?? '').toString(),
+          downloadUrl: item['downloadUrl']?.toString(),
           description: item['description']?.toString(),
           moduleTitle: 'Panduan Registrasi & Aplikasi',
           kind: 'PDF',

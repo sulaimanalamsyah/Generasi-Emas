@@ -76,78 +76,22 @@ class _FatherLinkPageState extends State<FatherLinkPage> {
 
   // Helper Alert Dialog
   Future<void> _showDialogInfo(String title, String message, {bool isError = false}) {
-    return showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(
-              isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  color: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          message,
-          style: const TextStyle(fontSize: 15, color: Color(0xFF334155)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              "OK",
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF10B981),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return showAppInfoDialog(
+      context,
+      title: title,
+      message: message,
+      isError: isError,
     );
   }
 
   Future<void> _cancelRequest() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Batalkan Permintaan?',
-          style: TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w800, fontSize: 18),
-        ),
-        content: const Text(
-          'Apakah Anda yakin ingin membatalkan permintaan penautan akun ini?',
-          style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF334155)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Tidak', style: TextStyle(fontFamily: 'Inter', color: Color(0xFF64748B))),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya, Batalkan', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Batalkan Permintaan?',
+      message: 'Apakah Anda yakin ingin membatalkan permintaan penautan akun ini?',
+      confirmLabel: 'Ya, Batalkan',
+      cancelLabel: 'Tidak',
+      isDestructive: true,
     );
 
     if (confirmed == true) {

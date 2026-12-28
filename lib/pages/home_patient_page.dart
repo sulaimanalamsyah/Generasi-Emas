@@ -539,27 +539,6 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
 
     final List<Widget> row1Shortcuts = [
       _Shortcut(
-        assetPath: 'assets/icons/pre-test.png',
-        label: 'Pre-Test',
-        locked: isGuest,
-        onTap: () => isGuest ? showGuestGateDialog(context) : Navigator.pushNamed(context, Routes.pretest),
-      ),
-      _Shortcut(
-        assetPath: 'assets/icons/post-test.png',
-        label: 'Post-Test',
-        locked: isGuest,
-        onTap: () => isGuest ? showGuestGateDialog(context) : Navigator.pushNamed(context, Routes.posttest),
-      ),
-      _Shortcut(
-        assetPath: 'assets/icons/quiz.png',
-        label: 'Kuis',
-        locked: isGuest,
-        onTap: () => isGuest ? showGuestGateDialog(context) : Navigator.pushNamed(context, Routes.quiz),
-      ),
-    ];
-
-    final List<Widget> row2Shortcuts = [
-      _Shortcut(
         assetPath: 'assets/icons/video.png',
         label: 'Video',
         onTap: () => Navigator.pushNamed(context, Routes.brainstorming),
@@ -569,10 +548,19 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
         label: 'Modul',
         onTap: () => Navigator.pushNamed(context, Routes.modules),
       ),
+    ];
+
+    final List<Widget> row2Shortcuts = [
+      _Shortcut(
+        assetPath: 'assets/icons/quiz.png',
+        label: 'Kuis',
+        locked: isGuest,
+        onTap: () => isGuest ? showGuestGateDialog(context) : Navigator.pushNamed(context, Routes.quiz),
+      ),
       _Shortcut(
         assetPath: 'assets/icons/referensi.png',
-        label: 'Referensi',
-        onTap: () => Navigator.pushNamed(context, Routes.references),
+        label: 'Evaluasi & Referensi',
+        onTap: () => Navigator.pushNamed(context, Routes.evaluationReference),
       ),
     ];
 
@@ -761,7 +749,7 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
                                 ),
                                 const SizedBox(height: 10),
                                 const Text(
-                                  'Kehadiran, sentuhan, dan kedekatan Ibu setiap hari sangat berarti untuk kesembuhan bayi',
+                                  'Yuk, pelajari panduan singkat hari ini untuk mendampingi tumbuh kembang si kecil dengan lebih percaya diri.',
                                   style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, height: 1.45, color: Colors.white, fontWeight: FontWeight.w500),
                                 ),
                                 if (!isGuest) ...[
@@ -779,7 +767,7 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
                                       ),
                                       icon: const Icon(Icons.auto_stories_rounded, size: 18),
                                       label: const Text(
-                                        'Lihat Panduan',
+                                        'Buka Panduan',
                                         style: TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w700),
                                       ),
                                     ),
@@ -878,18 +866,6 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
                           ),
                         ),
                         const SizedBox(height: 24),
-
-                        if (!isGuest && (_waGroup['url'] ?? '').trim().isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: WhatsAppGroupCard(
-                              url: _waGroup['url'] ?? '',
-                              title: _waGroup['title'] ?? '',
-                              description: _waGroup['description'] ?? '',
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                        ],
 
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -990,6 +966,19 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
                               ),
                             ],
                           ),
+
+                        if (!isGuest && (_waGroup['url'] ?? '').trim().isNotEmpty) ...[
+                          const SizedBox(height: 24),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: WhatsAppGroupCard(
+                              url: _waGroup['url'] ?? '',
+                              title: _waGroup['title'] ?? '',
+                              description: _waGroup['description'] ?? '',
+                              ctaLabel: _waGroup['ctaLabel'] ?? '',
+                            ),
+                          ),
+                        ],
 
                         if (isFather) ...[
                           const SizedBox(height: 24),

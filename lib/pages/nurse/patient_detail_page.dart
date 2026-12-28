@@ -8,6 +8,7 @@ import '../../core/logbook_options.dart';
 import '../../core/storage.dart';
 import '../../core/weight_formatter.dart';
 import '../../widgets/common.dart';
+import '../../widgets/journal_filter_widgets.dart';
 import '../../widgets/logbook_activity_widgets.dart';
 
 class PatientDetailPage extends StatefulWidget {
@@ -47,6 +48,14 @@ class _PatientDetailPageState extends State<PatientDetailPage>
   final List<Map<String, dynamic>> _orphanEntries = [];
   String _selectedLogbookFilter = 'ALL'; // 'ALL', 'FILLED', 'UNFILLED'
   List<String> _nurseOptions = kDefaultNurseLogbookOptions;
+
+  // Nurse Daily Journal Reader State (steps across recorded entries only)
+  int _journalIdx = 0;
+  int? _journalFilterMonth;
+  int? _journalFilterYear;
+  bool _journalShowFilter = false;
+  bool _journalShowCalendar = false;
+  DateTime _journalFocusedMonth = DateTime.now();
 
   @override
   void initState() {
@@ -734,6 +743,7 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                 : Builder(
                     builder: (innerCtx) {
                       final scaledFont = MediaQuery.textScalerOf(innerCtx).scale(13);
+                      final useScrollableTabs = scaledFont > 16.0;
                       final tabHeight = (scaledFont * 2.4 + 36).clamp(62.0, 112.0);
                       return NestedScrollView(
                         headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -752,8 +762,8 @@ class _PatientDetailPageState extends State<PatientDetailPage>
                                 ),
                                 child: TabBar(
                                   controller: _tabCtrl,
-                                  isScrollable: true,
-                                  tabAlignment: TabAlignment.start,
+                                  isScrollable: useScrollableTabs,
+                                  tabAlignment: useScrollableTabs ? TabAlignment.start : TabAlignment.fill,
                                   indicatorColor: const Color(0xFF10B981),
                                   labelColor: const Color(0xFF10B981),
                                   unselectedLabelColor: const Color(0xFF64748B),
@@ -1680,9 +1690,15 @@ class _PatientDetailPageState extends State<PatientDetailPage>
     if (_errorJournal != null) {
       return _ErrView(message: _errorJournal!, onRetry: _loadJournal);
     }
-    final items = _journals ?? const <Map<String, dynamic>>[];
 
-    if (items.isEmpty) {
+    final allItems = List<Map<String, dynamic>>.from(_journals ?? const <Map<String, dynamic>>[]);
+    allItems.sort((a, b) {
+      final da = ApiClient.parseDate(a['date']) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final db = ApiClient.parseDate(b['date']) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return db.compareTo(da); // newest first (index 0)
+    });
+
+    if (allItems.isEmpty) {
       return RefreshIndicator(
         onRefresh: () => _loadJournal(force: true),
         color: const Color(0xFF10B981),
@@ -1691,12 +1707,12 @@ class _PatientDetailPageState extends State<PatientDetailPage>
           children: [
             SizedBox(
               height: MediaQuery.of(context).size.height * 0.45,
-              child: Center(
+              child: const Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(32),
+                  padding: EdgeInsets.all(32),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
+                    children: [
                       Icon(Icons.menu_book_rounded, size: 48, color: Color(0xFF94A3B8)),
                       SizedBox(height: 12),
                       Text(
@@ -1718,100 +1734,270 @@ class _PatientDetailPageState extends State<PatientDetailPage>
       );
     }
 
+    final years = allItems
+        .map((e) => ApiClient.parseDate(e['date'])?.toLocal().year)
+        .whereType<int>()
+        .toSet()
+        .toList()
+      ..sort((a, b) => b.compareTo(a));
+    if (years.isEmpty) {
+      years.add(DateTime.now().year);
+    }
+
+    final recordedIndexByKey = <String, int>{};
+    for (int i = 0; i < allItems.length; i++) {
+      final d = ApiClient.parseDate(allItems[i]['date'])?.toLocal();
+      if (d != null) {
+        final key = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        recordedIndexByKey.putIfAbsent(key, () => i);
+      }
+    }
+    final recordedDateKeys = recordedIndexByKey.keys.toSet();
+
+    final filtered = allItems.where((it) {
+      final d = ApiClient.parseDate(it['date'])?.toLocal();
+      if (d == null) return false;
+      if (_journalFilterMonth != null && d.month != _journalFilterMonth) return false;
+      if (_journalFilterYear != null && d.year != _journalFilterYear) return false;
+      return true;
+    }).toList();
+
+    final safeIdx = filtered.isEmpty ? 0 : _journalIdx.clamp(0, filtered.length - 1);
+    final hasFilter = _journalFilterMonth != null || _journalFilterYear != null;
+    final activeEntryDate = filtered.isNotEmpty
+        ? ApiClient.parseDate(filtered[safeIdx]['date'])?.toLocal()
+        : null;
+
     return RefreshIndicator(
       onRefresh: () => _loadJournal(force: true),
       color: const Color(0xFF10B981),
-      child: ListView.builder(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        itemCount: items.length + 1,
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Total: ${allItems.length} Catatan',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0369A1),
+                  ),
+                ),
+              ),
+              if (hasFilter)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD1FAE5),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${filtered.length} cocok',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF065F46),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          JournalFilterToggleBar(
+            margin: EdgeInsets.zero,
+            isFilterActive: _journalShowFilter || hasFilter,
+            hasAppliedMonthYearFilter: hasFilter,
+            isCalendarActive: _journalShowCalendar,
+            onToggleFilter: () => setState(() => _journalShowFilter = !_journalShowFilter),
+            onToggleCalendar: () => setState(() => _journalShowCalendar = !_journalShowCalendar),
+          ),
+          const SizedBox(height: 12),
+          if (_journalShowCalendar) ...[
+            JournalMonthCalendar(
+              margin: EdgeInsets.zero,
+              focusedMonth: _journalFocusedMonth,
+              markedDates: recordedDateKeys,
+              selectedDate: activeEntryDate,
+              dimUnmarkedDates: true,
+              onMonthChange: (dir) => setState(() {
+                _journalFocusedMonth = DateTime(_journalFocusedMonth.year, _journalFocusedMonth.month + dir, 1);
+              }),
+              onDateTap: (d) {
+                final key = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+                final matchIdx = recordedIndexByKey[key];
+                if (matchIdx == null) {
+                  showAppSnackBar(context, message: 'Tidak ada catatan jurnal pada tanggal tersebut.');
+                  return;
+                }
+                setState(() {
+                  _journalFilterMonth = null;
+                  _journalFilterYear = null;
+                  _journalIdx = matchIdx;
+                  _journalFocusedMonth = DateTime(d.year, d.month, 1);
+                  _journalShowCalendar = false;
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (_journalShowFilter || hasFilter) ...[
+            JournalMonthYearFilterBar(
+              margin: EdgeInsets.zero,
+              filterMonth: _journalFilterMonth,
+              filterYear: _journalFilterYear,
+              availableYears: years,
+              onMonthChanged: (v) => setState(() {
+                _journalFilterMonth = v;
+                _journalIdx = 0;
+              }),
+              onYearChanged: (v) => setState(() {
+                _journalFilterYear = v;
+                _journalIdx = 0;
+              }),
+              onReset: () => setState(() {
+                _journalFilterMonth = null;
+                _journalFilterYear = null;
+                _journalIdx = 0;
+              }),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (filtered.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: const Text(
+                'Tidak ada catatan jurnal pada filter bulan/tahun yang dipilih.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Inter', fontSize: 13.5, color: Color(0xFF64748B)),
+              ),
+            )
+          else ...[
+            Builder(builder: (_) {
+              final cur = filtered[safeIdx];
+              final dt = ApiClient.parseDate(cur['date']);
+              final dateStr = dt != null ? _fmtDateFull(dt) : _fmtDate(cur['date']);
+              final sum = _safeStr(cur['summary'], '');
+              final hasOlder = safeIdx < filtered.length - 1;
+              final hasNewer = safeIdx > 0;
+
+              return Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE0F2FE),
-                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
-                    child: Text(
-                      'Total: ${items.length} Catatan Jurnal',
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0369A1),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          final it = items[i - 1];
-          final dt = ApiClient.parseDate(it['date']);
-          final dateStr = dt != null ? _fmtDateFull(dt) : _fmtDate(it['date']);
-          final sum = _safeStr(it['summary'], '');
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: const [
-                BoxShadow(color: Color(0x060F172A), blurRadius: 6, offset: Offset(0, 2)),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Catatan Lebih Lama',
+                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          icon: Icon(Icons.chevron_left_rounded, size: 28, color: hasOlder ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1)),
+                          onPressed: hasOlder ? () => setState(() => _journalIdx = safeIdx + 1) : null,
                         ),
-                        child: const Icon(Icons.menu_book_rounded, size: 16, color: Color(0xFF0EA5E9)),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          dateStr,
-                          style: const TextStyle(
-                            fontFamily: 'Nunito',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: Color(0xFF0F172A),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                'Catatan ${safeIdx + 1} dari ${filtered.length}',
+                                style: const TextStyle(fontFamily: 'Inter', fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF0369A1)),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                dateStr,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontFamily: 'Nunito', fontSize: 14.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  if (sum.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      sum,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: Color(0xFF334155),
-                        height: 1.4,
-                      ),
+                        IconButton(
+                          tooltip: 'Catatan Lebih Baru',
+                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          icon: Icon(Icons.chevron_right_rounded, size: 28, color: hasNewer ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1)),
+                          onPressed: hasNewer ? () => setState(() => _journalIdx = safeIdx - 1) : null,
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x060F172A), blurRadius: 6, offset: Offset(0, 2)),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE0F2FE),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.menu_book_rounded, size: 18, color: Color(0xFF0284C7)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                dateStr,
+                                style: const TextStyle(
+                                  fontFamily: 'Nunito',
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15.5,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 22, color: Color(0xFFF1F5F9)),
+                        Text(
+                          sum.isNotEmpty ? sum : '-',
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 14.5,
+                            color: Color(0xFF1E293B),
+                            height: 1.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
-              ),
-            ),
-          );
-        },
+              );
+            }),
+          ],
+          const SizedBox(height: 24),
+        ],
       ),
     );
   }

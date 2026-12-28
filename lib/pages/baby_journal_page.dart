@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../routes.dart';
 import '../core/storage.dart';
 import '../widgets/common.dart';
+import '../widgets/journal_filter_widgets.dart';
 
 class BabyJournalPage extends StatefulWidget {
   const BabyJournalPage({super.key});
@@ -22,6 +23,9 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
 
   // --- Filter & Pagination State ---
   DateTime? _selectedCalendarDate;
+  bool _showCalendar = false;
+  bool _showMonthYearFilter = false;
+  DateTime _activeDate = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
   int? _filterMonth;
   int? _filterYear;
   int _currentPage = 1;
@@ -161,10 +165,6 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
       }
     }
     return null;
-  }
-
-  Map<String, dynamic>? _getTodayEntry() {
-    return _getEntryForDate(DateTime.now().toLocal());
   }
 
   Set<String> get _markedDates {
@@ -337,225 +337,308 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
     }
   }
 
-  void _showAddOrEditChoiceSheet(Map<String, dynamic> todayEntry) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final now = DateTime.now().toLocal();
-        final formattedToday = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(now);
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  bool get _isRangeMode => _filterMonth != null || _filterYear != null;
+
+  bool get _isActiveDateToday {
+    final now = DateTime.now().toLocal();
+    return _activeDate.year == now.year &&
+        _activeDate.month == now.month &&
+        _activeDate.day == now.day;
+  }
+
+  Widget _buildDailyJournalNavigator() {
+    final rel = _getRelativeDateLabel(_activeDate);
+    final isToday = _isActiveDateToday;
+    final now = DateTime.now().toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x06000000), blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Hari Sebelumnya',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: const Icon(Icons.chevron_left_rounded, size: 28, color: Color(0xFF0F172A)),
+                onPressed: () {
+                  setState(() {
+                    _activeDate = _activeDate.subtract(const Duration(days: 1));
+                    _selectedCalendarDate = _activeDate;
+                    _focusedMonth = DateTime(_activeDate.year, _activeDate.month, 1);
+                  });
+                },
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    if (rel.isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isToday ? const Color(0xFFD1FAE5) : const Color(0xFFE0F2FE),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          rel,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isToday ? const Color(0xFF065F46) : const Color(0xFF072846),
+                          ),
+                        ),
+                      ),
+                    Text(
+                      _formatDate(_activeDate),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'Nunito',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Hari Berikutnya',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 28,
+                  color: isToday ? const Color(0xFFCBD5E1) : const Color(0xFF0F172A),
+                ),
+                onPressed: isToday
+                    ? null
+                    : () {
+                        setState(() {
+                          final next = _activeDate.add(const Duration(days: 1));
+                          _activeDate = next.isAfter(today) ? today : next;
+                          _selectedCalendarDate = _activeDate;
+                          _focusedMonth = DateTime(_activeDate.year, _activeDate.month, 1);
+                        });
+                      },
+              ),
+            ],
           ),
-          padding: sheetBottomPadding(ctx, top: 12, extra: 20),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+          if (!isToday) ...[
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  _activeDate = today;
+                  _selectedCalendarDate = null;
+                  _focusedMonth = DateTime(today.year, today.month, 1);
+                });
+              },
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 36),
+                foregroundColor: const Color(0xFF047857),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              ),
+              icon: const Icon(Icons.today_rounded, size: 16),
+              label: const Text(
+                'Kembali ke Hari Ini',
+                style: TextStyle(fontFamily: 'Inter', fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailyJournalDetailCard() {
+    final entry = _getEntryForDate(_activeDate);
+    if (entry == null) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(Icons.menu_book_rounded, size: 30, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _isActiveDateToday ? 'Belum Ada Jurnal Hari Ini' : 'Belum Ada Catatan Tanggal Ini',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Nunito',
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _isObserver
+                  ? 'Ibu belum mencatat perkembangan bayi pada tanggal ini.'
+                  : 'Catat perkembangan, kondisi, atau momen kecil bayi hari ini.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13.5,
+                color: Color(0xFF475569),
+                height: 1.45,
+              ),
+            ),
+            if (!_isObserver) ...[
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: FilledButton.icon(
+                  onPressed: () => _openAddJournalSheet(initialDate: _activeDate),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  ),
+                  icon: const Icon(Icons.edit_note_rounded, size: 20),
+                  label: Text(
+                    _isActiveDateToday ? 'Catat Jurnal Hari Ini' : 'Catat Jurnal Tanggal Ini',
+                    style: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w700),
                   ),
                 ),
-                const Text(
-                  'Jurnal Hari Ini Sudah Ada',
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final summary = (entry['summary'] ?? '').toString().trim();
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x06000000), blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_stories_rounded, size: 18, color: Color(0xFF10B981)),
+                  SizedBox(width: 8),
+                  Text(
+                    'Ringkasan Harian',
+                    style: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD1FAE5),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'Sudah dicatat',
                   style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Anda sudah memiliki catatan untuk $formattedToday. Silakan pilih opsi:',
-                  style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: Color(0xFF64748B),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF065F46),
                   ),
                 ),
-                const SizedBox(height: 18),
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _openEditJournalSheet(todayEntry, isTodayEdit: true);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD1FAE5),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.edit_note_rounded,
-                            color: Color(0xFF10B981),
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Ubah Jurnal Hari Ini',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Perbarui catatan aktivitas si kecil untuk hari ini',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _openAddJournalSheet();
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE2E8F0),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.edit_calendar_rounded,
-                            color: Color(0xFF475569),
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Catat Jurnal untuk Tanggal Lain',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Pilih tanggal kemarin atau tanggal lain yang terlewat',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
+              ),
+            ],
+          ),
+          const Divider(height: 22, color: Color(0xFFF1F5F9)),
+          Text(
+            summary.isNotEmpty ? summary : '-',
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14.5,
+              color: Color(0xFF1E293B),
+              height: 1.6,
+            ),
+          ),
+          if (!_isObserver) ...[
+            const SizedBox(height: 18),
+            ResponsiveActionButtonBar(
+              actions: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF64748B),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      child: const Text(
-                        'Batal',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
+                  child: OutlinedButton.icon(
+                    onPressed: () => _openEditJournalSheet(entry),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF047857),
+                      side: const BorderSide(color: Color(0xFF10B981)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text(
+                      'Ubah',
+                      style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => _confirmDeleteJournal(entry),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB91C1C),
+                      side: const BorderSide(color: Color(0xFFFCA5A5)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: const Text(
+                      'Hapus',
+                      style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-        );
-      },
+          ],
+        ],
+      ),
     );
-  }
-
-  void _handleJournalFabTap() {
-    if (_isObserver) return;
-
-    if (_selectedCalendarDate != null) {
-      final entry = _getEntryForDate(_selectedCalendarDate!);
-      if (entry != null) {
-        _openEditJournalSheet(entry);
-      } else {
-        _openAddJournalSheet(initialDate: _selectedCalendarDate);
-      }
-      return;
-    }
-
-    final todayEntry = _getTodayEntry();
-    if (todayEntry != null) {
-      _showAddOrEditChoiceSheet(todayEntry);
-    } else {
-      _openAddJournalSheet(initialDate: DateTime.now());
-    }
   }
 
   // ====== VIEW / EDIT JURNAL ======
@@ -682,7 +765,7 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
             Text(
               hasFilter
                   ? 'Tidak ada catatan jurnal untuk filter tanggal/periode yang dipilih.'
-                  : 'Tarik ke bawah untuk memperbarui daftar atau tekan tombol + untuk menambah jurnal baru.',
+                  : 'Tarik ke bawah untuk memperbarui daftar atau pilih tanggal pada navigasi harian untuk mulai mencatat.',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14,
@@ -1053,8 +1136,17 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
 
   @override
   Widget build(BuildContext context) {
-    final canAdd = _hasInfant && !_loading && !_isObserver;
     final displayed = _displayedItems;
+    final currentYear = DateTime.now().year;
+    final availableYears = <int>{
+      currentYear,
+      currentYear - 1,
+      currentYear - 2,
+      ..._items
+          .map((e) => ApiClient.parseDate(e['date'])?.toLocal().year)
+          .whereType<int>(),
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -1086,137 +1178,126 @@ class _BabyJournalPageState extends State<BabyJournalPage> {
                             hasLoggedToday: _hasLoggedToday,
                           ),
                           const SizedBox(height: 12),
-                          _MonthCalendar(
-                            focusedMonth: _focusedMonth,
-                            markedDates: _markedDates,
-                            selectedDate: _selectedCalendarDate,
-                            onDateTap: (d) {
-                              setState(() {
-                                if (_selectedCalendarDate != null &&
-                                    _selectedCalendarDate!.year == d.year &&
-                                    _selectedCalendarDate!.month == d.month &&
-                                    _selectedCalendarDate!.day == d.day) {
-                                  _selectedCalendarDate = null;
-                                } else {
-                                  _selectedCalendarDate = d;
-                                  _filterMonth = null;
-                                  _filterYear = null;
-                                }
-                                _currentPage = 1;
-                              });
-                            },
-                            onMonthChange: (dir) {
-                              setState(() {
-                                _focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month + dir, 1);
-                              });
-                            },
+                          JournalFilterToggleBar(
+                            isFilterActive: _showMonthYearFilter || _isRangeMode,
+                            hasAppliedMonthYearFilter: _isRangeMode,
+                            isCalendarActive: _showCalendar,
+                            onToggleFilter: () => setState(() => _showMonthYearFilter = !_showMonthYearFilter),
+                            onToggleCalendar: () => setState(() => _showCalendar = !_showCalendar),
                           ),
                           const SizedBox(height: 12),
-                          _FilterBar(
-                            filterMonth: _filterMonth,
-                            filterYear: _filterYear,
-                            onMonthChanged: (m) {
-                              setState(() {
-                                _filterMonth = m;
-                                _selectedCalendarDate = null;
-                                _currentPage = 1;
-                              });
-                            },
-                            onYearChanged: (y) {
-                              setState(() {
-                                _filterYear = y;
-                                _selectedCalendarDate = null;
-                                _currentPage = 1;
-                              });
-                            },
-                            onReset: () {
-                              setState(() {
-                                _filterMonth = null;
-                                _filterYear = null;
-                                _selectedCalendarDate = null;
-                                _currentPage = 1;
-                              });
-                            },
-                          ),
-                          if (_selectedCalendarDate != null)
-                            Container(
-                              margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD1FAE5),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFF10B981)),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.event_available_rounded, size: 18, color: Color(0xFF047857)),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Menampilkan tanggal: ${DateFormat('d MMMM yyyy', 'id_ID').format(_selectedCalendarDate!)}',
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF065F46),
-                                      ),
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () => setState(() {
-                                      _selectedCalendarDate = null;
-                                      _currentPage = 1;
-                                    }),
-                                    child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF047857)),
-                                  ),
-                                ],
-                              ),
+                          if (_showCalendar) ...[
+                            JournalMonthCalendar(
+                              focusedMonth: _focusedMonth,
+                              markedDates: _markedDates,
+                              selectedDate: _selectedCalendarDate ?? _activeDate,
+                              onDateTap: (d) {
+                                final normalized = DateTime(d.year, d.month, d.day);
+                                setState(() {
+                                  _activeDate = normalized;
+                                  _selectedCalendarDate = normalized;
+                                  _filterMonth = null;
+                                  _filterYear = null;
+                                  _currentPage = 1;
+                                });
+                              },
+                              onMonthChange: (dir) {
+                                setState(() {
+                                  _focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month + dir, 1);
+                                });
+                              },
                             ),
-                          const SizedBox(height: 16),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_showMonthYearFilter || _isRangeMode) ...[
+                            JournalMonthYearFilterBar(
+                              filterMonth: _filterMonth,
+                              filterYear: _filterYear,
+                              availableYears: availableYears,
+                              onMonthChanged: (m) {
+                                setState(() {
+                                  _filterMonth = m;
+                                  _selectedCalendarDate = null;
+                                  _currentPage = 1;
+                                });
+                              },
+                              onYearChanged: (y) {
+                                setState(() {
+                                  _filterYear = y;
+                                  _selectedCalendarDate = null;
+                                  _currentPage = 1;
+                                });
+                              },
+                              onReset: () {
+                                setState(() {
+                                  _filterMonth = null;
+                                  _filterYear = null;
+                                  _selectedCalendarDate = null;
+                                  _currentPage = 1;
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (!_isRangeMode) ...[
+                            _buildDailyJournalNavigator(),
+                            const SizedBox(height: 12),
+                            _buildDailyJournalDetailCard(),
+                            const SizedBox(height: 16),
+                          ],
                         ],
                       ],
                     ),
                   ),
-                  if (_filteredItems.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _buildEmptyState(),
-                    )
-                  else ...[
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                      sliver: SliverList.builder(
-                        itemCount: displayed.length,
-                        itemBuilder: (context, idx) {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: RepaintBoundary(
-                              child: _buildJournalCard(displayed[idx]),
-                            ),
-                          );
-                        },
+                  if (_hasInfant && _isRangeMode) ...[
+                    if (_filteredItems.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _buildEmptyState(),
+                      )
+                    else ...[
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        sliver: SliverList.builder(
+                          itemCount: displayed.length,
+                          itemBuilder: (context, idx) {
+                            final item = displayed[idx];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: RepaintBoundary(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () {
+                                    final parsed = ApiClient.parseDate(item['date']);
+                                    if (parsed == null) return;
+                                    final loc = parsed.toLocal();
+                                    setState(() {
+                                      _activeDate = DateTime(loc.year, loc.month, loc.day);
+                                      _selectedCalendarDate = _activeDate;
+                                      _focusedMonth = DateTime(loc.year, loc.month, 1);
+                                      _filterMonth = null;
+                                      _filterYear = null;
+                                    });
+                                  },
+                                  child: _buildJournalCard(item),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: _buildPager(),
-                    ),
+                      SliverToBoxAdapter(
+                        child: _buildPager(),
+                      ),
+                    ],
                   ],
                   const SliverToBoxAdapter(
-                    child: SizedBox(height: 88),
+                    child: SizedBox(height: 24),
                   ),
                 ],
               ),
             ),
       ),
-      floatingActionButton: canAdd
-          ? FloatingActionButton(
-              backgroundColor: const Color(0xFF10B981),
-              foregroundColor: Colors.white,
-              elevation: 3,
-              onPressed: _handleJournalFabTap,
-              child: const Icon(Icons.add_rounded, size: 28),
-            )
-          : null,
     );
   }
 }
@@ -1382,340 +1463,6 @@ class _StreakBanner extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MonthCalendar extends StatelessWidget {
-  final DateTime focusedMonth;
-  final Set<String> markedDates;
-  final DateTime? selectedDate;
-  final void Function(DateTime) onDateTap;
-  final void Function(int) onMonthChange;
-
-  const _MonthCalendar({
-    required this.focusedMonth,
-    required this.markedDates,
-    required this.selectedDate,
-    required this.onDateTap,
-    required this.onMonthChange,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now().toLocal();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final monthTitle = DateFormat('MMMM yyyy', 'id_ID').format(focusedMonth);
-    final firstDayOfMonth = DateTime(focusedMonth.year, focusedMonth.month, 1);
-    final lastDayOfMonth = DateTime(focusedMonth.year, focusedMonth.month + 1, 0);
-    final daysInMonth = lastDayOfMonth.day;
-
-    final startOffset = firstDayOfMonth.weekday - 1; // Monday=1 -> 0, Sunday=7 -> 6
-    final totalCells = ((startOffset + daysInMonth + 6) ~/ 7) * 7;
-
-    const dayHeaders = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        border: Border.fromBorderSide(BorderSide(color: Color(0xFFE2E8F0))),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Month Navigation
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, color: Color(0xFF10B981), size: 28),
-                onPressed: () => onMonthChange(-1),
-                tooltip: 'Bulan Sebelumnya',
-              ),
-              Text(
-                monthTitle,
-                style: const TextStyle(
-                  fontFamily: 'Nunito',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, color: Color(0xFF10B981), size: 28),
-                onPressed: () => onMonthChange(1),
-                tooltip: 'Bulan Berikutnya',
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          // Day Names
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: dayHeaders.map((dh) {
-              return Expanded(
-                child: Center(
-                  child: Text(
-                    dh,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 8),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          const SizedBox(height: 8),
-          // Calendar Grid
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: totalCells,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisSpacing: 4,
-              crossAxisSpacing: 4,
-              childAspectRatio: 1.0,
-            ),
-            itemBuilder: (context, idx) {
-              if (idx < startOffset || idx >= startOffset + daysInMonth) {
-                return const SizedBox.shrink();
-              }
-
-              final dayNum = idx - startOffset + 1;
-              final cellDate = DateTime(focusedMonth.year, focusedMonth.month, dayNum);
-              final isToday = cellDate.year == today.year &&
-                  cellDate.month == today.month &&
-                  cellDate.day == today.day;
-              final isSelected = selectedDate != null &&
-                  cellDate.year == selectedDate!.year &&
-                  cellDate.month == selectedDate!.month &&
-                  cellDate.day == selectedDate!.day;
-
-              final yStr = cellDate.year.toString().padLeft(4, '0');
-              final mStr = cellDate.month.toString().padLeft(2, '0');
-              final dStr = cellDate.day.toString().padLeft(2, '0');
-              final hasEntry = markedDates.contains('$yStr-$mStr-$dStr');
-
-              Color textColor = const Color(0xFF0F172A);
-              if (isSelected) {
-                textColor = Colors.white;
-              } else if (isToday) {
-                textColor = const Color(0xFF10B981);
-              }
-
-              return InkWell(
-                onTap: () => onDateTap(cellDate),
-                borderRadius: BorderRadius.circular(10),
-                child: Center(
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? const Color(0xFF10B981)
-                          : (isToday ? const Color(0xFFD1FAE5) : Colors.transparent),
-                      shape: BoxShape.circle,
-                      border: isToday && !isSelected
-                          ? Border.all(color: const Color(0xFF10B981), width: 1.5)
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '$dayNum',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            fontWeight: (isSelected || isToday || hasEntry)
-                                ? FontWeight.w800
-                                : FontWeight.w500,
-                            color: textColor,
-                          ),
-                        ),
-                        if (hasEntry)
-                          Container(
-                            margin: const EdgeInsets.only(top: 2),
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: isSelected ? Colors.white : const Color(0xFF10B981),
-                              shape: BoxShape.circle,
-                            ),
-                          )
-                        else
-                          const SizedBox(height: 5),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FilterBar extends StatelessWidget {
-  final int? filterMonth;
-  final int? filterYear;
-  final void Function(int?) onMonthChanged;
-  final void Function(int?) onYearChanged;
-  final VoidCallback onReset;
-
-  const _FilterBar({
-    required this.filterMonth,
-    required this.filterYear,
-    required this.onMonthChanged,
-    required this.onYearChanged,
-    required this.onReset,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final currentYear = DateTime.now().year;
-    final years = [null, currentYear, currentYear - 1, currentYear - 2];
-    final months = [null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-    final isFiltered = filterMonth != null || filterYear != null;
-
-    final monthNames = [
-      'Semua Bulan',
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-
-    final isLargeText = MediaQuery.textScalerOf(context).scale(12) > 15.5;
-
-    Widget buildMonthDropdown() => EnicarePickerField(
-          displayText: filterMonth == null ? 'Semua Bulan' : monthNames[filterMonth!],
-          isActive: filterMonth != null,
-          leadingIcon: Icons.calendar_view_month_rounded,
-          onTap: () => showEnicareOptionSheet<int?>(
-            context,
-            title: 'Filter Bulan',
-            selectedValue: filterMonth,
-            options: months
-                .map((m) => EnicarePickerOption<int?>(
-                      value: m,
-                      label: m == null ? 'Semua Bulan' : monthNames[m],
-                    ))
-                .toList(),
-            onSelected: onMonthChanged,
-          ),
-        );
-
-    Widget buildYearDropdown() => EnicarePickerField(
-          displayText: filterYear == null ? 'Semua Tahun' : '$filterYear',
-          isActive: filterYear != null,
-          leadingIcon: Icons.event_note_rounded,
-          onTap: () => showEnicareOptionSheet<int?>(
-            context,
-            title: 'Filter Tahun',
-            selectedValue: filterYear,
-            options: years
-                .map((y) => EnicarePickerOption<int?>(
-                      value: y,
-                      label: y == null ? 'Semua Tahun' : '$y',
-                    ))
-                .toList(),
-            onSelected: onYearChanged,
-          ),
-        );
-
-    Widget buildResetBtn() => Tooltip(
-          message: 'Reset Filter',
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Material(
-              color: const Color(0xFFFEE2E2),
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: onReset,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFFFCA5A5),
-                      width: 1,
-                    ),
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.restart_alt_rounded,
-                      size: 18,
-                      color: Color(0xFFEF4444),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: isLargeText
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                buildMonthDropdown(),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: buildYearDropdown()),
-                    if (isFiltered) ...[
-                      const SizedBox(width: 8),
-                      buildResetBtn(),
-                    ],
-                  ],
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                const SizedBox(
-                  width: 28,
-                  height: 44,
-                  child: Center(
-                    child: Icon(Icons.filter_list_rounded, size: 20, color: Color(0xFF64748B)),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(child: buildMonthDropdown()),
-                const SizedBox(width: 8),
-                Expanded(child: buildYearDropdown()),
-                if (isFiltered) ...[
-                  const SizedBox(width: 8),
-                  buildResetBtn(),
-                ],
-              ],
-            ),
     );
   }
 }

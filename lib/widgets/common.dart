@@ -289,6 +289,182 @@ Future<void> showAppInfoDialog(
   );
 }
 
+/// Unified ENICare dialog with optional secondary action, custom icon, and extra content.
+/// Returns `true` for primary button tap, `false` for secondary button tap, or `null` if dismissed.
+Future<bool?> showAppActionDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String primaryLabel,
+  String? secondaryLabel,
+  InfoDialogVariant variant = InfoDialogVariant.info,
+  IconData? icon,
+  Widget? extraContent,
+  bool barrierDismissible = true,
+  bool canPop = true,
+  Future<void> Function(BuildContext dialogCtx)? onPrimaryPressed,
+}) {
+  Color accent;
+  Color badgeBg;
+  IconData defaultIcon;
+  switch (variant) {
+    case InfoDialogVariant.error:
+      accent = const Color(0xFFEF4444);
+      badgeBg = const Color(0xFFFEE2E2);
+      defaultIcon = Icons.error_outline_rounded;
+      break;
+    case InfoDialogVariant.warning:
+      accent = const Color(0xFFD97706);
+      badgeBg = const Color(0xFFFEF3C7);
+      defaultIcon = Icons.hourglass_top_rounded;
+      break;
+    case InfoDialogVariant.info:
+      accent = const Color(0xFF0284C7);
+      badgeBg = const Color(0xFFE0F2FE);
+      defaultIcon = Icons.info_outline_rounded;
+      break;
+    case InfoDialogVariant.success:
+      accent = const Color(0xFF059669);
+      badgeBg = const Color(0xFFD1FAE5);
+      defaultIcon = Icons.check_circle_outline_rounded;
+      break;
+  }
+
+  return showDialog<bool>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    builder: (ctx) => PopScope(
+      canPop: canPop,
+      child: AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: badgeBg, shape: BoxShape.circle),
+              child: Icon(icon ?? defaultIcon, color: accent, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontFamily: 'Nunito',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  color: Color(0xFF475569),
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+              ),
+              if (extraContent != null) ...[
+                const SizedBox(height: 12),
+                extraContent,
+              ],
+            ],
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        actions: [
+          Builder(
+            builder: (actionCtx) {
+              final isLargeText = MediaQuery.textScalerOf(actionCtx).scale(14) > 18;
+              final primaryBtn = FilledButton(
+                onPressed: () async {
+                  if (onPrimaryPressed != null) {
+                    await onPrimaryPressed(ctx);
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(104, 48),
+                  backgroundColor: variant == InfoDialogVariant.info ? const Color(0xFF10B981) : accent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(
+                  primaryLabel,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700),
+                ),
+              );
+
+              if (secondaryLabel == null) {
+                return SizedBox(width: double.infinity, child: primaryBtn);
+              }
+
+              final secondaryBtn = OutlinedButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(88, 48),
+                  foregroundColor: const Color(0xFF475569),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(
+                  secondaryLabel,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600),
+                ),
+              );
+
+              if (isLargeText) {
+                return SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      primaryBtn,
+                      const SizedBox(height: 8),
+                      secondaryBtn,
+                    ],
+                  ),
+                );
+              }
+
+              return SizedBox(
+                width: double.infinity,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: secondaryBtn),
+                      const SizedBox(width: 10),
+                      Expanded(child: primaryBtn),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Unified ENICare confirmation dialog returning `true` when confirmed.
 Future<bool> showAppConfirmDialog(
   BuildContext context, {
@@ -1459,6 +1635,37 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
           ],
         ),
       ),
+      ),
+    );
+  }
+}
+
+/// Lean stateless loading overlay replacing the timer-driven StatefulWidget.
+class LoadingOverlay extends StatelessWidget {
+  final String message;
+  const LoadingOverlay({super.key, this.message = 'Memuat data...'});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircularProgressIndicator(color: Color(0xFF10B981)),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                color: Color(0xFF64748B),
+                fontSize: 14,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }

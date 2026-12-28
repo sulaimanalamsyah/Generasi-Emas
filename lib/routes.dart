@@ -31,6 +31,7 @@ import 'pages/profile_infant_detail_page.dart';
 import 'pages/father_link_page.dart';
 import 'pages/guide_page.dart';
 import 'pages/app_guide_page.dart';
+import 'pages/evaluation_reference_page.dart';
 
 // [BARU] Import Privacy Policy Page
 import 'pages/privacy_policy_page.dart';
@@ -54,6 +55,7 @@ class Routes {
   // [BARU] Guide / Panduan Route
   static const guide = '/guide';
   static const appGuide = '/app-guide';
+  static const evaluationReference = '/evaluation-reference';
 
   static const activate = '/activate';
   static const login = '/login';
@@ -86,7 +88,6 @@ class Routes {
 
   // Shells
   static const patientShell = '/patient-shell';
-  static const nurseShell4 = '/nurse-shell';
 
   static Route<dynamic> onGenerateRoute(RouteSettings s) {
     switch (s.name) {
@@ -214,6 +215,12 @@ class Routes {
           settings: s,
         );
 
+      case evaluationReference:
+        return MaterialPageRoute(
+          builder: (_) => const EvaluationReferencePage(),
+          settings: s,
+        );
+
       case contactResearchers:
         return MaterialPageRoute(builder: (_) => const ContactResearchersPage(), settings: s);
 
@@ -259,18 +266,6 @@ class Routes {
             : 0;
         return MaterialPageRoute(
           builder: (_) => PatientShell(initialIndex: idxP),
-          settings: s,
-        );
-
-      case nurseShell4:
-        final idxN = (s.arguments is Map && (s.arguments as Map)['index'] is int)
-            ? (s.arguments as Map)['index'] as int
-            : 0;
-        final Widget targetN = idxN == 1
-            ? const NurseAggPage()
-            : (idxN == 3 ? const QuizNursePage() : const HomeNursePage());
-        return MaterialPageRoute(
-          builder: (_) => targetN,
           settings: s,
         );
 
