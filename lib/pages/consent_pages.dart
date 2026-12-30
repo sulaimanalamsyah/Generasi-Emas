@@ -59,8 +59,11 @@ class _ConsentReadOnlyPageState extends State<ConsentReadOnlyPage> {
         });
 
         if (e is ApiError && e.status == 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Offline: Menampilkan teks standar.")),
+          showAppSnackBar(
+            context,
+            message: 'Offline: Menampilkan teks standar.',
+            backgroundColor: const Color(0xFF0F172A),
+            icon: Icons.info_outline,
           );
         }
       }
@@ -232,8 +235,11 @@ class _ConsentRegisterPageState extends State<ConsentRegisterPage> {
           _loadingContent = false;
         });
         if (e is ApiError && e.status == 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Offline: Menampilkan teks standar.")),
+          showAppSnackBar(
+            context,
+            message: 'Offline: Menampilkan teks standar.',
+            backgroundColor: const Color(0xFF0F172A),
+            icon: Icons.info_outline,
           );
         }
       }

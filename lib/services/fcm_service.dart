@@ -22,6 +22,8 @@ class FcmService {
   // Plugin Local Notifications untuk membuat channel & menampilkan notifikasi foreground
   final _localNotifications = FlutterLocalNotificationsPlugin();
   bool _listenersAttached = false;
+  String? _lastSyncedAuth;
+  String? _lastSyncedFid;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   StreamSubscription<String>? _onRegisteredSub;
   StreamSubscription<String>? _onUnregisteredSub;
@@ -97,7 +99,7 @@ class FcmService {
           await Prefs.setFcmDeviceId(cleanFid);
           final auth = await Prefs.getToken();
           if (auth != null && auth.isNotEmpty) {
-            await _sendTokenToBackend(cleanFid);
+            await _sendTokenToBackend(cleanFid, authToken: auth);
           }
         });
 
@@ -105,6 +107,8 @@ class FcmService {
           if (kDebugMode) {
             debugPrint("🔕 FCM FID Unregistered: $fid");
           }
+          _lastSyncedFid = null;
+          _lastSyncedAuth = null;
           await Prefs.clearFcmDeviceId();
         });
 
@@ -113,11 +117,11 @@ class FcmService {
           // Guard: Jika pengguna saat ini tidak memiliki sesi (sudah logout), abaikan notifikasi foreground
           final token = await Prefs.getToken();
           if (token == null) {
-            debugPrint('🔕 Abaikan notifikasi foreground karena pengguna sudah logout');
+            if (kDebugMode) debugPrint('🔕 Abaikan notifikasi foreground karena pengguna sudah logout');
             return;
           }
 
-          debugPrint('🔔 Pesan Foreground: ${message.notification?.title}');
+          if (kDebugMode) debugPrint('🔔 Pesan Foreground: ${message.notification?.title}');
 
           RemoteNotification? notification = message.notification;
           AndroidNotification? android = message.notification?.android;
@@ -145,7 +149,7 @@ class FcmService {
 
         // 5. Handle Background Notification Click (App is running in background)
         _onMessageOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-          debugPrint('🔔 Pesan Background di-klik: ${message.data}');
+          if (kDebugMode) debugPrint('🔔 Pesan Background di-klik: ${message.data}');
           final route = message.data['route'] as String?;
           _handleNavigation(route ?? Routes.notifications);
         });
@@ -153,7 +157,7 @@ class FcmService {
         // 6. Handle Terminated Notification Click (App is opened from cold state)
         _firebaseMessaging.getInitialMessage().then((RemoteMessage? message) {
           if (message != null) {
-            debugPrint('🔔 Pesan Terminated di-klik: ${message.data}');
+            if (kDebugMode) debugPrint('🔔 Pesan Terminated di-klik: ${message.data}');
             final route = message.data['route'] as String?;
             Future.delayed(const Duration(milliseconds: 500), () {
               _handleNavigation(route ?? Routes.notifications);
@@ -163,13 +167,14 @@ class FcmService {
       }
 
       // 7. Registrasikan perangkat untuk memperoleh/menyegarkan Firebase Installation ID (FID)
-      await _firebaseMessaging.register();
       final auth = await Prefs.getToken();
       if (auth != null && auth.isNotEmpty) {
         await sendCurrentToken();
+      } else {
+        await _firebaseMessaging.register();
       }
     } catch (e) {
-      debugPrint("⚠️ FCM Init Error: $e");
+      if (kDebugMode) debugPrint("⚠️ FCM Init Error: $e");
     }
   }
 
@@ -189,10 +194,10 @@ class FcmService {
 
   void _handleNavigation(String route) {
     try {
-      debugPrint("🚀 Navigating via Notification Deep Link to: $route");
+      if (kDebugMode) debugPrint("🚀 Navigating via Notification Deep Link to: $route");
       navigatorKey.currentState?.pushNamed(route);
     } catch (e) {
-      debugPrint("⚠️ Error navigating from notification: $e");
+      if (kDebugMode) debugPrint("⚠️ Error navigating from notification: $e");
     }
   }
 
@@ -205,17 +210,22 @@ class FcmService {
       }
       await _firebaseMessaging.register();
     } catch (e) {
-      debugPrint("⚠️ Gagal registrasi FID FCM: $e");
+      if (kDebugMode) debugPrint("⚠️ Gagal registrasi FID FCM: $e");
     }
   }
 
-  Future<void> _sendTokenToBackend(String token) async {
+  Future<void> _sendTokenToBackend(String token, {String? authToken}) async {
     if (!AppEnv.enableFcm) return;
     try {
+      final resolvedAuth = authToken ?? await Prefs.getToken();
+      if (resolvedAuth == null || resolvedAuth.isEmpty) return;
+      if (_lastSyncedFid == token && _lastSyncedAuth == resolvedAuth) return;
       await _api.updateFcmToken(token);
-      debugPrint("✅ FCM Token terkirim ke backend");
+      _lastSyncedFid = token;
+      _lastSyncedAuth = resolvedAuth;
+      if (kDebugMode) debugPrint("✅ FCM Token terkirim ke backend");
     } catch (e) {
-      debugPrint("⚠️ Gagal kirim token ke backend (Mungkin belum login): $e");
+      if (kDebugMode) debugPrint("⚠️ Gagal kirim token ke backend (Mungkin belum login): $e");
     }
   }
 
@@ -235,14 +245,18 @@ class FcmService {
         sound: true,
       );
 
+      _lastSyncedFid = null;
+      _lastSyncedAuth = null;
       final cachedFid = await Prefs.getFcmDeviceId();
       if (cachedFid != null && cachedFid.isNotEmpty) {
         await _api.updateFcmToken(cachedFid);
-        debugPrint("✅ Notifikasi Diaktifkan (Cached FID Sent)");
+        _lastSyncedFid = cachedFid;
+        _lastSyncedAuth = await Prefs.getToken();
+        if (kDebugMode) debugPrint("✅ Notifikasi Diaktifkan (Cached FID Sent)");
       }
       await _firebaseMessaging.register();
     } catch (e) {
-      debugPrint("❌ Gagal enable notif: $e");
+      if (kDebugMode) debugPrint("❌ Gagal enable notif: $e");
       rethrow;
     }
   }
@@ -251,10 +265,12 @@ class FcmService {
   Future<void> disableNotifications() async {
     if (!AppEnv.enableFcm) return;
     try {
+      _lastSyncedFid = null;
+      _lastSyncedAuth = null;
       await _api.updateFcmToken(null);
-      debugPrint("✅ Notifikasi Dinonaktifkan (Token Removed)");
+      if (kDebugMode) debugPrint("✅ Notifikasi Dinonaktifkan (Token Removed)");
     } catch (e) {
-      debugPrint("❌ Gagal disable notif: $e");
+      if (kDebugMode) debugPrint("❌ Gagal disable notif: $e");
       rethrow;
     }
   }
@@ -320,7 +336,7 @@ class FcmService {
           payload: (s['route'] ?? Routes.notifications).toString(),
         );
       } catch (e) {
-        debugPrint('⚠️ Gagal menjadwalkan pengingat lokal #$idx: $e');
+        if (kDebugMode) debugPrint('⚠️ Gagal menjadwalkan pengingat lokal #$idx: $e');
       }
       idx++;
     }
@@ -332,17 +348,19 @@ class FcmService {
     try {
       final pendingToken = await Prefs.getPendingFcmRevocation();
       if (pendingToken != null && pendingToken.trim().isNotEmpty) {
-        debugPrint("🔄 Sinkronisasi penarikan token FCM offline yang tertunda...");
+        if (kDebugMode) debugPrint("🔄 Sinkronisasi penarikan token FCM offline yang tertunda...");
         await _api.revokeFcmTokenPublic(pendingToken.trim());
         await Prefs.clearPendingFcmRevocation();
+        _lastSyncedFid = null;
+        _lastSyncedAuth = null;
         try {
           await _firebaseMessaging.unregister();
         } catch (_) {}
         await Prefs.clearFcmDeviceId();
-        debugPrint("✅ Token FCM offline berhasil dicabut dari backend & perangkat");
+        if (kDebugMode) debugPrint("✅ Token FCM offline berhasil dicabut dari backend & perangkat");
       }
     } catch (e) {
-      debugPrint("⚠️ Gagal sinkronisasi pending FCM revocation (akan dicoba lagi nanti): $e");
+      if (kDebugMode) debugPrint("⚠️ Gagal sinkronisasi pending FCM revocation (akan dicoba lagi nanti): $e");
     }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -172,10 +173,10 @@ class _PdfOrWebState extends State<_PdfOrWeb> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         // Fallback jika tidak bisa handle scheme
-        debugPrint("Tidak ada aplikasi yang bisa menangani: $urlString");
+        if (kDebugMode) debugPrint("Tidak ada aplikasi yang bisa menangani: $urlString");
       }
     } catch (e) {
-      debugPrint("Error launch external: $e");
+      if (kDebugMode) debugPrint("Error launch external: $e");
     }
   }
 

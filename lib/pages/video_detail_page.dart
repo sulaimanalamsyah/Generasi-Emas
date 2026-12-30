@@ -290,27 +290,21 @@ class _VideoDetailPageState extends State<VideoDetailPage> {
     try {
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_externalLaunchErrorMessage)),
-        );
+        showAppSnackBar(context, message: _externalLaunchErrorMessage, isError: true);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_externalLaunchErrorMessage)),
-        );
+        showAppSnackBar(context, message: _externalLaunchErrorMessage, isError: true);
       }
     }
   }
 
   void _copyLink() {
     Clipboard.setData(ClipboardData(text: _currentUrl));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Tautan video berhasil disalin!'),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
-      ),
+    showAppSnackBar(
+      context,
+      message: 'Tautan video berhasil disalin!',
+      duration: const Duration(seconds: 2),
     );
   }
 

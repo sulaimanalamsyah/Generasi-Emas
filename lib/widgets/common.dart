@@ -716,6 +716,9 @@ void showAppSnackBar(
   BuildContext context, {
   required String message,
   bool isError = false,
+  Color? backgroundColor,
+  IconData? icon,
+  Duration duration = const Duration(seconds: 4),
 }) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -724,7 +727,7 @@ void showAppSnackBar(
       content: Row(
         children: [
           Icon(
-            isError ? Icons.error_outline : Icons.check_circle_outline,
+            icon ?? (isError ? Icons.error_outline : Icons.check_circle_outline),
             color: Colors.white,
             size: 20,
           ),
@@ -742,11 +745,11 @@ void showAppSnackBar(
           ),
         ],
       ),
-      backgroundColor: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+      backgroundColor: backgroundColor ?? (isError ? const Color(0xFFEF4444) : const Color(0xFF10B981)),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       margin: const EdgeInsets.all(16),
-      duration: const Duration(seconds: 4),
+      duration: duration,
     ),
   );
 }

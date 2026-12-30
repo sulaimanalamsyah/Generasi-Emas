@@ -12,11 +12,9 @@ class Prefs {
 
   // --- KEYS ---
   static const _kLastStartSeenMs = 'last_start_seen_ms';
-  static const _kActivated = 'activated';
   static const _kDisplayName = 'display_name';
   static const _kRole = 'role';
   static const _kSalutation = 'nurse_salutation';
-  static const _kPretestDone = 'pretest_done';
   static const _kPhone = 'phone';
   static const _kToken = 'jwt';
   static const _kFormLinks = 'FORM_LINKS';
@@ -34,22 +32,10 @@ class Prefs {
   static Future<void> setCookie(String v) async => _secure.write(key: _kCookie, value: v);
   static Future<String?> getCookie() async => _secure.read(key: _kCookie);
 
-  static Future<void> clearToken() async {
-    await _secure.delete(key: _kToken);
-    await _secure.delete(key: _kCookie);
-    final p = await _p;
-    await p.remove(_kRole);
-    await p.remove(_kDisplayName);
-    await p.remove(_kSalutation);
-  }
-
   // --- APP STATE ---
   static Future<void> setLastStartSeenNow() async =>
       (await _p).setInt(_kLastStartSeenMs, DateTime.now().millisecondsSinceEpoch);
   static Future<int?> getLastStartSeenMs() async => (await _p).getInt(_kLastStartSeenMs);
-
-  static Future<void> setActivated(bool v) async => (await _p).setBool(_kActivated, v);
-  static Future<bool> getActivated() async => (await _p).getBool(_kActivated) ?? false;
 
   // --- USER DATA ---
   static Future<void> setDisplayName(String v) async => (await _p).setString(_kDisplayName, v);
@@ -74,9 +60,6 @@ class Prefs {
     if (!p.containsKey(_kSalutation)) return null;
     return p.getString(_kSalutation);
   }
-
-  static Future<void> setPretestDone(bool v) async => (await _p).setBool(_kPretestDone, v);
-  static Future<bool> getPretestDone() async => (await _p).getBool(_kPretestDone) ?? false;
 
   static Future<void> setPhone(String v) async => (await _p).setString(_kPhone, v);
   static Future<String?> getPhone() async => (await _p).getString(_kPhone);
@@ -103,7 +86,7 @@ class Prefs {
       final p = await _p;
       await p.setString('$_kCachePrefix$key', jsonEncode(value));
     } catch (e) {
-      debugPrint('⚠️ Storage cache write error ($key): $e');
+      if (kDebugMode) debugPrint('⚠️ Storage cache write error ($key): $e');
     }
   }
 
@@ -114,7 +97,7 @@ class Prefs {
       if (raw == null || raw.isEmpty) return null;
       return jsonDecode(raw);
     } catch (e) {
-      debugPrint('⚠️ Storage cache read error ($key): $e');
+      if (kDebugMode) debugPrint('⚠️ Storage cache read error ($key): $e');
       return null;
     }
   }
@@ -131,17 +114,25 @@ class Prefs {
     await sp.setBool(key, value);
   }
 
-  static Future<void> clearAll() async {
+  static Future<void> clearAll({bool keepFcmDeviceId = true}) async {
     await _secure.deleteAll();
     final p = await _p;
+    final savedFid = keepFcmDeviceId ? p.getString(_kFcmDeviceId) : null;
+    final savedPendingRevocation = p.getString(_kPendingFcmRevocation);
     await p.clear();
+    if (savedFid != null && savedFid.isNotEmpty) {
+      await p.setString(_kFcmDeviceId, savedFid);
+    }
+    if (savedPendingRevocation != null && savedPendingRevocation.isNotEmpty) {
+      await p.setString(_kPendingFcmRevocation, savedPendingRevocation);
+    }
   }
 
   static Future<void> setFormLinks(Map<String, dynamic> links) async {
     final p = await _p;
     final jsonString = jsonEncode(links);
     await p.setString(_kFormLinks, jsonString);
-    debugPrint("💾 Storage: Saved ${links.length} form links.");
+    if (kDebugMode) debugPrint("💾 Storage: Saved ${links.length} form links.");
   }
 
   static Future<Map<String, String>> getFormLinks() async {
@@ -159,7 +150,7 @@ class Prefs {
         return Map<String, String>.from(result);
       }
     } catch (e) {
-      debugPrint("❌ Storage: Error decoding form links: $e");
+      if (kDebugMode) debugPrint("❌ Storage: Error decoding form links: $e");
     }
     return {};
   }

@@ -221,13 +221,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       await _api.markAllNotificationsAsRead();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Semua notifikasi telah ditandai dibaca",
-                style: TextStyle(fontFamily: 'Inter')),
-            backgroundColor: kPrimary,
-            duration: Duration(seconds: 2),
-          ),
+        showAppSnackBar(
+          context,
+          message: 'Semua notifikasi telah ditandai dibaca',
+          duration: const Duration(seconds: 2),
         );
       }
     } catch (_) {}

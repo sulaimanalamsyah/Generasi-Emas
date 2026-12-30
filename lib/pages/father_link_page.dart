@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import '../services/api_client.dart';
 import '../routes.dart';
@@ -50,25 +51,23 @@ class _FatherLinkPageState extends State<FatherLinkPage> {
 
       if (showSnackBarFeedback && mounted) {
         if (_outgoingPending != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Status masih menunggu persetujuan Ibu.'),
-              backgroundColor: Color(0xFFF59E0B),
-              behavior: SnackBarBehavior.floating,
-            ),
+          showAppSnackBar(
+            context,
+            message: 'Status masih menunggu persetujuan Ibu.',
+            backgroundColor: const Color(0xFFF59E0B),
+            icon: Icons.info_outline,
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Permintaan telah selesai atau ditolak.'),
-              backgroundColor: Color(0xFF0F172A),
-              behavior: SnackBarBehavior.floating,
-            ),
+          showAppSnackBar(
+            context,
+            message: 'Permintaan telah selesai atau ditolak.',
+            backgroundColor: const Color(0xFF0F172A),
+            icon: Icons.info_outline,
           );
         }
       }
     } catch (e) {
-      debugPrint('Error checking partner status: $e');
+      if (kDebugMode) debugPrint('Error checking partner status: $e');
     } finally {
       if (mounted) setState(() => _isCheckingStatus = false);
     }

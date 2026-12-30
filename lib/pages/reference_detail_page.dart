@@ -215,16 +215,12 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tidak dapat membuka tautan di browser.')),
-          );
+          showAppSnackBar(context, message: 'Tidak dapat membuka tautan di browser.', isError: true);
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        showAppSnackBar(context, message: 'Error: $e', isError: true);
       }
     }
   }
@@ -245,12 +241,10 @@ class _ReferenceDetailPageState extends State<ReferenceDetailPage> {
     }
 
     Clipboard.setData(ClipboardData(text: buffer.toString()));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Sitasi artikel medis berhasil disalin ke clipboard.'),
-        backgroundColor: kPrimary,
-        duration: Duration(seconds: 2),
-      ),
+    showAppSnackBar(
+      context,
+      message: 'Sitasi artikel medis berhasil disalin ke clipboard.',
+      duration: const Duration(seconds: 2),
     );
   }
 

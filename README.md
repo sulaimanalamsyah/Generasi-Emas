@@ -171,6 +171,11 @@ Release builds enable **R8 code shrinking & obfuscation** (`minifyEnabled true`,
 | `ENABLE_FCM` | `true` | Controls FCM token sync (`local` daily reminders remain active when `false`) |
 | `ENABLE_PASSWORD_RESET_OTP` | `false` | `false` shows **Hubungi Admin via WhatsApp** on Forgot Password; `true` re-enables WhatsApp OTP reset |
 
+### Native Push Metadata (FCM v17 FID Opt-In)
+`firebase_messaging` `17.x` requires explicit Installation ID opt-in metadata (already configured in this repo):
+- **Android** (`android/app/src/main/AndroidManifest.xml`, directly inside `<application>`): `firebase_messaging_installation_id_enabled=true` and `com.google.firebase.messaging.default_notification_channel_id=daily_channel_id`.
+- **iOS** (`ios/Runner/Info.plist`): `<key>FirebaseMessagingInstallationIdEnabled</key><true/>`.
+
 ---
 
 ## 10. Security

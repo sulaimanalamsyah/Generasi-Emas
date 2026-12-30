@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../services/api_client.dart';
@@ -29,31 +30,26 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _showSnackBar(String message, {bool isError = false}) {
-    if (!mounted) return;
-    showAppSnackBar(context, message: message, isError: isError);
-  }
-
   Future<void> _submit() async {
     final email = _email.text.trim();
     final pass = _pass.text;
 
     if (email.isEmpty && pass.isEmpty) {
-      _showSnackBar("Email dan kata sandi wajib diisi.", isError: true);
+      showAppSnackBar(context, message: "Email dan kata sandi wajib diisi.", isError: true);
       return;
     }
     if (email.isEmpty) {
-      _showSnackBar("Email wajib diisi.", isError: true);
+      showAppSnackBar(context, message: "Email wajib diisi.", isError: true);
       return;
     }
     if (pass.isEmpty) {
-      _showSnackBar("Kata sandi wajib diisi.", isError: true);
+      showAppSnackBar(context, message: "Kata sandi wajib diisi.", isError: true);
       return;
     }
 
     final emailRegex = RegExp(r'^[\w\.-]+@([\w-]+\.)+[\w-]{2,4}$');
     if (!emailRegex.hasMatch(email)) {
-      _showSnackBar("Format email tidak valid. Contoh: nama@email.com", isError: true);
+      showAppSnackBar(context, message: "Format email tidak valid. Contoh: nama@email.com", isError: true);
       return;
     }
 
@@ -97,7 +93,7 @@ class _LoginPageState extends State<LoginPage> {
             }
           }
         } catch (e) {
-          debugPrint("Gagal pre-fetch profil pasien: $e");
+          if (kDebugMode) debugPrint("Gagal pre-fetch profil pasien: $e");
         }
       }
 
@@ -116,14 +112,14 @@ class _LoginPageState extends State<LoginPage> {
 
       if (e is ApiError) {
         if (e.status == 0) {
-          _showSnackBar("Tidak dapat terhubung ke server. Periksa koneksi internet Anda.", isError: true);
+          showAppSnackBar(context, message: "Tidak dapat terhubung ke server. Periksa koneksi internet Anda.", isError: true);
         } else if (e.status == 401 ||
             e.status == 404 ||
             e.message.toLowerCase().contains('unauthorized') ||
             e.message.toLowerCase().contains('kredensial')) {
-          _showSnackBar("Email atau kata sandi salah. Silakan periksa kembali.", isError: true);
+          showAppSnackBar(context, message: "Email atau kata sandi salah. Silakan periksa kembali.", isError: true);
         } else if (e.status == 429) {
-          _showSnackBar("Terlalu banyak percobaan masuk. Mohon tunggu beberapa saat dan coba lagi.", isError: true);
+          showAppSnackBar(context, message: "Terlalu banyak percobaan masuk. Mohon tunggu beberapa saat dan coba lagi.", isError: true);
         } else if (e.status == 403 &&
             ((e.detail is Map && (e.detail as Map)['code'] == 'PENDING_ADMIN_VERIFICATION') ||
                 e.message.toLowerCase().contains('verifikasi admin'))) {
@@ -143,12 +139,12 @@ class _LoginPageState extends State<LoginPage> {
             Navigator.pushNamedAndRemoveUntil(context, Routes.patientShell, (_) => false);
           }
         } else if (e.status == 408) {
-          _showSnackBar("Waktu permintaan habis. Periksa koneksi internet Anda dan coba lagi.", isError: true);
+          showAppSnackBar(context, message: "Waktu permintaan habis. Periksa koneksi internet Anda dan coba lagi.", isError: true);
         } else {
-          _showSnackBar(e.message, isError: true);
+          showAppSnackBar(context, message: e.message, isError: true);
         }
       } else {
-        _showSnackBar("Terjadi kesalahan saat masuk. Silakan coba lagi.", isError: true);
+        showAppSnackBar(context, message: "Terjadi kesalahan saat masuk. Silakan coba lagi.", isError: true);
       }
     }
   }

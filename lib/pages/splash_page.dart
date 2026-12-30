@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -61,7 +62,7 @@ class _SplashPageState extends State<SplashPage> {
         if (_isVersionOlder(currentVersion, latestVersion)) {
           if (!mounted) return;
 
-          debugPrint("🚀 Update Available: $currentVersion -> $latestVersion (Force: $forceUpdate)");
+          if (kDebugMode) debugPrint("🚀 Update Available: $currentVersion -> $latestVersion (Force: $forceUpdate)");
 
           // Tampilkan Dialog
           await showAppActionDialog(
@@ -118,16 +119,12 @@ class _SplashPageState extends State<SplashPage> {
                   final success = await launchUrl(uri, mode: LaunchMode.externalApplication);
                   if (!success) throw 'Could not launch $uri';
                 } catch (e) {
-                  debugPrint('🔴 Gagal membuka link: $e');
+                  if (kDebugMode) debugPrint('🔴 Gagal membuka link: $e');
                   if (!ctx.mounted) return;
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text('Gagal membuka link: $e')),
-                  );
+                  showAppSnackBar(ctx, message: 'Gagal membuka link: $e', isError: true);
                 }
               } else if (ctx.mounted) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('Link update belum tersedia.')),
-                );
+                showAppSnackBar(ctx, message: 'Link update belum tersedia.', isError: true);
               }
               if (!forceUpdate && ctx.mounted) {
                 Navigator.pop(ctx);
@@ -139,7 +136,7 @@ class _SplashPageState extends State<SplashPage> {
         }
       }
     } catch (e) {
-      debugPrint("⚠️ Gagal cek versi: $e");
+      if (kDebugMode) debugPrint("⚠️ Gagal cek versi: $e");
     }
 
     // ------------------------------------------------------------
@@ -150,14 +147,14 @@ class _SplashPageState extends State<SplashPage> {
       final linksRaw = meta['links'];
       final labelsRaw = meta['labels'];
       if (linksRaw is Map && linksRaw.isNotEmpty) {
-        debugPrint("🔍 DEBUG LINK CONFIG DITERIMA: ${linksRaw.length} items");
+        if (kDebugMode) debugPrint("🔍 DEBUG LINK CONFIG DITERIMA: ${linksRaw.length} items");
         await Prefs.setFormLinks(linksRaw.cast<String, dynamic>());
       }
       if (labelsRaw is Map && labelsRaw.isNotEmpty) {
         await Prefs.setFormLabels(labelsRaw.cast<String, dynamic>());
       }
     } catch (e) {
-      debugPrint("⚠️ Offline/Gagal load config: $e");
+      if (kDebugMode) debugPrint("⚠️ Offline/Gagal load config: $e");
     }
 
     await Future.delayed(const Duration(milliseconds: 900));

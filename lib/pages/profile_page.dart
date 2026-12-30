@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../services/api_client.dart';
@@ -50,7 +51,7 @@ class _ProfilePageState extends State<ProfilePage> {
         setState(() => _partnerStatus = partnerRes);
       }
     } catch (e) {
-      debugPrint('Gagal load partner status in profile page: $e');
+      if (kDebugMode) debugPrint('Gagal load partner status in profile page: $e');
     }
   }
 
@@ -134,7 +135,7 @@ class _ProfilePageState extends State<ProfilePage> {
           setState(() => _partnerStatus = partnerRes);
         }
       } catch (e) {
-        debugPrint('Gagal load partner status in profile page: $e');
+        if (kDebugMode) debugPrint('Gagal load partner status in profile page: $e');
       }
     } catch (e) {
       if (!mounted) return;

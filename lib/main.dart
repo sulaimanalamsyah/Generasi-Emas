@@ -12,7 +12,7 @@ import 'app.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  debugPrint("🌙 Background Message: ${message.messageId}");
+  if (kDebugMode) debugPrint("🌙 Background Message: ${message.messageId}");
 }
 
 void main() async {

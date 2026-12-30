@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -170,17 +171,17 @@ class ApiClient {
         }
 
         _isRefreshing = true;
-        debugPrint("🔄 Token Expired (401). Mencoba Refresh Token...");
+        if (kDebugMode) debugPrint("🔄 Token Expired (401). Mencoba Refresh Token...");
         final success = await _attemptRefreshToken();
         _isRefreshing = false;
 
         if (success) {
-          debugPrint("✅ Refresh Berhasil. Mengulang Request...");
+          if (kDebugMode) debugPrint("✅ Refresh Berhasil. Mengulang Request...");
           // 3. Ulangi Request dengan Token Baru
           final retryResponse = await requestFn().timeout(effectiveTimeout);
           return await _handle(retryResponse);
         } else {
-          debugPrint("❌ Refresh Gagal. Logout Paksa.");
+          if (kDebugMode) debugPrint("❌ Refresh Gagal. Logout Paksa.");
           await _forceLogout(message: "Sesi berakhir, silakan masuk kembali.");
           throw ApiError("Sesi berakhir, silakan masuk kembali.", status: 401);
         }
@@ -191,7 +192,7 @@ class ApiClient {
         if (await Prefs.isGuest()) {
           throw ApiError('Fitur khusus pengguna terdaftar.', status: 403);
         }
-        debugPrint("⛔ Akses Ditolak / Sesi Tidak Valid (403). Logout Paksa.");
+        if (kDebugMode) debugPrint("⛔ Akses Ditolak / Sesi Tidak Valid (403). Logout Paksa.");
         await _forceLogout(message: "Sesi Anda telah berakhir atau tidak memiliki izin akses. Silakan masuk kembali.");
         throw ApiError("Sesi Anda telah berakhir atau tidak memiliki izin akses. Silakan masuk kembali.", status: 403);
       }
@@ -200,7 +201,7 @@ class ApiClient {
       return await _handle(response);
 
     } on TimeoutException catch (e) {
-      debugPrint("⏱️ [HTTP 408 Timeout] Request timed out after ${effectiveTimeout.inSeconds}s: $e");
+      if (kDebugMode) debugPrint("⏱️ [HTTP 408 Timeout] Request timed out after ${effectiveTimeout.inSeconds}s: $e");
       throw ApiError('Waktu Permintaan Habis: Sambungan ke server memerlukan waktu terlalu lama. Silakan periksa jaringan internet Anda dan coba lagi.', status: 408);
     } catch (e) {
       if (e is ApiError) rethrow;
@@ -235,7 +236,7 @@ class ApiClient {
         return true;
       }
     } catch (e) {
-      debugPrint("Error Refresh Token: $e");
+      if (kDebugMode) debugPrint("Error Refresh Token: $e");
     }
     return false;
   }
@@ -253,7 +254,7 @@ class ApiClient {
         } catch (_) {}
       }
 
-      await Prefs.clearAll();
+      await Prefs.clearAll(keepFcmDeviceId: false);
 
       if (currentToken != null && currentToken.isNotEmpty) {
         await Prefs.setPendingFcmRevocation(currentToken);
@@ -290,7 +291,7 @@ class ApiClient {
         );
       }
     } catch (e) {
-      debugPrint("Error saat force logout: $e");
+      if (kDebugMode) debugPrint("Error saat force logout: $e");
     } finally {
       Future.delayed(const Duration(seconds: 1), () {
         _isEvictingSession = false;
@@ -306,7 +307,7 @@ class ApiClient {
       int index = rawCookie.indexOf(';');
       String cookieVal = (index == -1) ? rawCookie : rawCookie.substring(0, index);
       Prefs.setCookie(cookieVal);
-      debugPrint("🍪 Cookie disimpan: $cookieVal");
+      if (kDebugMode) debugPrint('🍪 Auth cookie disimpan.');
     }
   }
 
@@ -433,7 +434,7 @@ class ApiClient {
       } catch (_) {}
     }
 
-    await Prefs.clearAll();
+    await Prefs.clearAll(keepFcmDeviceId: false);
 
     // JIKA logout server gagal (offline) dan token ada, simpan penanda agar di-revoke saat online
     if (!serverSuccess && currentToken != null && currentToken.isNotEmpty) {
@@ -488,7 +489,7 @@ class ApiClient {
     try {
       final j = await _get('$base/api/public/privacy-policy');
       return {'text': j['text'] as String? ?? '', 'updatedAt': j['updatedAt'] as String?};
-    } catch (e) { debugPrint("Gagal load privacy policy: $e"); }
+    } catch (e) { if (kDebugMode) debugPrint("Gagal load privacy policy: $e"); }
     return {};
   }
 
@@ -498,7 +499,7 @@ class ApiClient {
       final r = await http.get(Uri.parse('$base/api/public/version')).timeout(const Duration(seconds: 5));
       if (r.statusCode == 200) return jsonDecode(r.body) as Map<String, dynamic>;
     } catch (e) {
-      debugPrint("⚠️ Gagal cek versi aplikasi: $e");
+      if (kDebugMode) debugPrint("⚠️ Gagal cek versi aplikasi: $e");
     }
     return {};
   }
@@ -665,7 +666,7 @@ class ApiClient {
         return jsonDecode(r.body) as Map<String, dynamic>;
       }
     } catch (e) {
-      debugPrint('Gagal load forms-meta: $e');
+      if (kDebugMode) debugPrint('Gagal load forms-meta: $e');
     }
     return {};
   }
@@ -796,7 +797,7 @@ class ApiClient {
         }
       }
     } catch (e) {
-      debugPrint("Gagal load banners: $e");
+      if (kDebugMode) debugPrint("Gagal load banners: $e");
     }
     return [];
   }

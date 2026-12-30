@@ -1658,6 +1658,7 @@ class _PatientDetailPageState extends State<PatientDetailPage>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _NurseAccompanimentSheet(
         dayDate: dayDate,

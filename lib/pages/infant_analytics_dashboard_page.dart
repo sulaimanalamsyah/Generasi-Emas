@@ -412,21 +412,11 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
         },
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pengukuran berhasil disimpan!'),
-          backgroundColor: Color(0xFF10B981),
-        ),
-      );
+      showAppSnackBar(context, message: 'Pengukuran berhasil disimpan!');
       await _loadAnalytics();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan pengukuran: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      showAppSnackBar(context, message: 'Gagal menyimpan pengukuran: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -462,22 +452,12 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     try {
       await _api.deleteGrowthMeasurement(infantId, measurementId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Data pengukuran berhasil dihapus.'),
-          backgroundColor: Color(0xFF10B981),
-        ),
-      );
+      showAppSnackBar(context, message: 'Data pengukuran berhasil dihapus.');
       await _loadAnalytics(silent: true);
       onDeleted?.call();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menghapus pengukuran: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      showAppSnackBar(context, message: 'Gagal menghapus pengukuran: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -752,22 +732,12 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
         },
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pengukuran berhasil diperbarui!'),
-          backgroundColor: Color(0xFF10B981),
-        ),
-      );
+      showAppSnackBar(context, message: 'Pengukuran berhasil diperbarui!');
       await _loadAnalytics(silent: true);
       onSaved?.call();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memperbarui pengukuran: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      showAppSnackBar(context, message: 'Gagal memperbarui pengukuran: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -1019,22 +989,12 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
         if (nurseNotes != null) 'nurseNotes': nurseNotes,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Validasi pengukuran berhasil disimpan!'),
-          backgroundColor: Color(0xFF10B981),
-        ),
-      );
+      showAppSnackBar(context, message: 'Validasi pengukuran berhasil disimpan!');
       await _loadAnalytics(silent: true);
       onReviewed?.call();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan validasi pengukuran: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      showAppSnackBar(context, message: 'Gagal menyimpan validasi pengukuran: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -1187,21 +1147,15 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
         'clinicalAdvice': advice,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Review klinis berhasil dikirim!'),
-          backgroundColor: Color(0xFF0EA5E9),
-        ),
+      showAppSnackBar(
+        context,
+        message: 'Review klinis berhasil dikirim!',
+        backgroundColor: const Color(0xFF0EA5E9),
       );
       await _loadAnalytics();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal mengirim review: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      showAppSnackBar(context, message: 'Gagal mengirim review: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -1372,22 +1326,16 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
         'clinicalAdvice': advice,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Review klinis berhasil diperbarui!'),
-          backgroundColor: Color(0xFF0EA5E9),
-        ),
+      showAppSnackBar(
+        context,
+        message: 'Review klinis berhasil diperbarui!',
+        backgroundColor: const Color(0xFF0EA5E9),
       );
       await _loadAnalytics(silent: true);
       onSaved?.call();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memperbarui review: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      showAppSnackBar(context, message: 'Gagal memperbarui review: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -1423,22 +1371,12 @@ class _InfantAnalyticsDashboardPageState extends State<InfantAnalyticsDashboardP
     try {
       await _api.deleteNurseReview(infantId, reviewId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Catatan review berhasil dihapus.'),
-          backgroundColor: Color(0xFF10B981),
-        ),
-      );
+      showAppSnackBar(context, message: 'Catatan review berhasil dihapus.');
       await _loadAnalytics(silent: true);
       onDeleted?.call();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menghapus review: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      showAppSnackBar(context, message: 'Gagal menghapus review: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {

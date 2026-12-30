@@ -200,16 +200,12 @@ class _ModuleDetailPageState extends State<ModuleDetailPage> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tidak dapat membuka browser.')),
-          );
+          showAppSnackBar(context, message: 'Tidak dapat membuka browser.', isError: true);
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        showAppSnackBar(context, message: 'Error: $e', isError: true);
       }
     }
   }
@@ -217,12 +213,10 @@ class _ModuleDetailPageState extends State<ModuleDetailPage> {
   void _copyLinkToClipboard() {
     if (_currentUrl.isEmpty) return;
     Clipboard.setData(ClipboardData(text: _currentUrl));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Tautan dokumen berhasil disalin ke clipboard.'),
-        backgroundColor: kPrimary,
-        duration: Duration(seconds: 2),
-      ),
+    showAppSnackBar(
+      context,
+      message: 'Tautan dokumen berhasil disalin ke clipboard.',
+      duration: const Duration(seconds: 2),
     );
   }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../core/age_calculator.dart';
@@ -178,7 +179,7 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
             : null;
       });
     } catch (e) {
-      debugPrint('Gagal load partner status on home: $e');
+      if (kDebugMode) debugPrint('Gagal load partner status on home: $e');
     }
   }
 
@@ -456,69 +457,61 @@ class _HomePatientPageState extends State<HomePatientPage> with WidgetsBindingOb
                         child: CircularProgressIndicator(color: Color(0xFF10B981)),
                       )
                     else
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(minHeight: 48),
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFFEF4444),
-                                    side: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  onPressed: () async {
-                                    setSheetState(() => isResponding = true);
-                                    try {
-                                      await _api.respondPartnerRequest(requestId: requestId, approve: false);
-                                      if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                      if (mounted) {
-                                        showAppSnackBar(context, message: 'Permintaan penautan ditolak.');
-                                        _initData();
-                                        PartnerSync.notify();
-                                      }
-                                    } catch (e) {
-                                      setSheetState(() => isResponding = false);
-                                      if (mounted) showAppSnackBar(context, message: 'Gagal menolak: $e', isError: true);
-                                    }
-                                  },
-                                  child: const Text('Tolak', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700)),
-                                ),
+                      ResponsiveActionButtonBar(
+                        actions: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFEF4444),
+                                side: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
+                              onPressed: () async {
+                                setSheetState(() => isResponding = true);
+                                try {
+                                  await _api.respondPartnerRequest(requestId: requestId, approve: false);
+                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                  if (mounted) {
+                                    showAppSnackBar(context, message: 'Permintaan penautan ditolak.');
+                                    _initData();
+                                    PartnerSync.notify();
+                                  }
+                                } catch (e) {
+                                  setSheetState(() => isResponding = false);
+                                  if (mounted) showAppSnackBar(context, message: 'Gagal menolak: $e', isError: true);
+                                }
+                              },
+                              child: const Text('Tolak', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700)),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(minHeight: 48),
-                                child: FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF10B981),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  onPressed: () async {
-                                    setSheetState(() => isResponding = true);
-                                    try {
-                                      await _api.respondPartnerRequest(requestId: requestId, approve: true);
-                                      if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                                      if (mounted) {
-                                        showAppSnackBar(context, message: 'Berhasil! Akun Ayah kini terhubung.');
-                                        _initData();
-                                        PartnerSync.notify();
-                                      }
-                                    } catch (e) {
-                                      setSheetState(() => isResponding = false);
-                                      if (mounted) showAppSnackBar(context, message: 'Gagal menyetujui: $e', isError: true);
-                                    }
-                                  },
-                                  child: const Text('Setujui', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700)),
-                                ),
+                          ),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF10B981),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
+                              onPressed: () async {
+                                setSheetState(() => isResponding = true);
+                                try {
+                                  await _api.respondPartnerRequest(requestId: requestId, approve: true);
+                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                  if (mounted) {
+                                    showAppSnackBar(context, message: 'Berhasil! Akun Ayah kini terhubung.');
+                                    _initData();
+                                    PartnerSync.notify();
+                                  }
+                                } catch (e) {
+                                  setSheetState(() => isResponding = false);
+                                  if (mounted) showAppSnackBar(context, message: 'Gagal menyetujui: $e', isError: true);
+                                }
+                              },
+                              child: const Text('Setujui', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700)),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                   ],
                 ),
